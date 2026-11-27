@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Li-ion Battery SoC & SoH Estimator</title>
+<style>
+:root{--bg:#0b1220;--panel:#121e31;--line:#263a56;--ink:#edf4ff;--muted:#9db0c9;--accent:#55d6be;--blue:#7db8ff}
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(135deg,#09111e,#10223a);color:var(--ink);font:15px/1.5 system-ui,Segoe UI,Arial}
+header{padding:26px 5vw 18px;border-bottom:1px solid var(--line)}h1{font-size:clamp(24px,4vw,38px);margin:0 0 6px}header p{color:var(--muted);margin:0}
+main{max-width:1200px;margin:24px auto;padding:0 18px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(245px,1fr));gap:16px}
+.card{background:rgba(18,30,49,.94);border:1px solid var(--line);border-radius:16px;padding:18px;box-shadow:0 12px 28px #0003}
+.card h2{font-size:17px;margin:0 0 12px}.metric{font-size:34px;font-weight:750;letter-spacing:-1px}.sub{color:var(--muted);font-size:13px}
+label{display:block;color:#c8d7e9;margin:12px 0 5px}input,select{width:100%;padding:10px;border-radius:9px;border:1px solid #39516e;background:#0b1728;color:var(--ink)}
+button{border:0;border-radius:10px;padding:11px 15px;background:var(--accent);color:#06221f;font-weight:750;cursor:pointer;margin:8px 7px 0 0}button.secondary{background:#29415f;color:var(--ink)}
+.bar{height:12px;background:#263a56;border-radius:20px;overflow:hidden;margin:10px 0}.fill{height:100%;background:var(--accent);width:0%;transition:width .25s}
+canvas{width:100%;height:230px;background:#0a1627;border-radius:10px;border:1px solid var(--line)}
+.note{border-left:3px solid var(--blue);padding:10px 12px;background:#0c1b2d;color:#c8d7e9;border-radius:5px;margin-top:14px}
+footer{text-align:center;color:var(--muted);padding:28px;font-size:12px}
+.row{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}.pill{color:var(--accent);font-size:12px;border:1px solid #2b665e;padding:3px 8px;border-radius:20px}
+
+/* ---- 3D / VR stage ---- */
+body.lock{overflow:hidden}
+#vr-stage{position:relative;height:min(74vh,720px);min-height:440px;background:#050b16;border-bottom:1px solid var(--line);overflow:hidden;touch-action:none}
+#vr-stage canvas{display:block;width:100%;height:100%;background:#050b16;border:0;border-radius:0;touch-action:none}
+#vr-stage.stage-full{position:fixed;inset:0;z-index:1000;height:100vh;height:100dvh;max-height:none;min-height:0}
+.vr-bar{position:absolute;left:14px;right:14px;top:12px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;pointer-events:none}
+.vr-bar>*{pointer-events:auto}.vr-title{margin-right:auto;font-weight:750;letter-spacing:.3px;text-shadow:0 2px 10px #000a}.vr-title small{display:block;font-weight:500;color:var(--muted);font-size:12px}
+.vr-bar button{margin:0;padding:9px 14px;font-size:14px;background:rgba(18,30,49,.82);color:var(--ink);border:1px solid #3a557a;backdrop-filter:blur(6px)}
+.vr-bar button.primary{background:var(--accent);color:#06221f;border-color:var(--accent)}.vr-bar button.primary.off{background:rgba(18,30,49,.82);color:#9db0c9;border-color:#3a557a}
+.vr-bar button:hover{filter:brightness(1.15)}
+.vr-hint{position:absolute;left:14px;bottom:12px;color:#9db0c9;font-size:12.5px;text-shadow:0 1px 6px #000;pointer-events:none}
+#btn-exit{display:none}
+#vr-stage.stereo .vr-bar{justify-content:center}#vr-stage.stereo .vr-bar>*{display:none}#vr-stage.stereo #btn-exit{display:block;padding:8px 18px}
+#vr-stage.stereo .vr-hint,#vr-stage.in-xr .vr-hint{display:none}
+#vr-stage.stereo::after{content:"";position:absolute;top:0;bottom:0;left:50%;width:2px;background:#000;pointer-events:none}
+#vr-toast{position:absolute;left:50%;bottom:44px;transform:translateX(-50%) translateY(10px);max-width:min(560px,90%);background:rgba(8,18,34,.94);border:1px solid var(--accent);padding:10px 14px;border-radius:10px;font-size:13px;opacity:0;transition:.25s;pointer-events:none;text-align:center}
+#vr-toast.show{opacity:1;transform:translateX(-50%)}
+.vr-fail{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:24px;color:var(--muted)}
+#vr-stage.no-webgl .vr-bar,#vr-stage.no-webgl .vr-hint{display:none}
+@media(max-width:640px){#vr-stage{height:62vh}.vr-title small{display:none}.vr-bar button{padding:8px 10px;font-size:13px}}
+</style></head><body>
+<header><h1>Li-ion Battery Pack Monitor</h1><p>Interactive 3D / VR State of Charge (SoC) and State of Health (SoH) estimation demonstrator</p></header>
+<section id="vr-stage" aria-label="Interactive 3D battery pack">
+ <div class="vr-bar"><div class="vr-title">3D Battery Pack<small>Live view of your SoC / SoH / pack inputs</small></div>
+  <button id="btn-vr" class="primary" title="Needs a WebXR headset (Meta Quest, PC-VR) and HTTPS">🥽 Enter VR</button>
+  <button id="btn-cardboard" title="Split-screen stereo for a phone in a Cardboard-style viewer">📱 Phone VR</button>
+  <button id="btn-full">⛶ Fullscreen</button><button id="btn-exit">✕ Exit</button></div>
+ <div class="vr-hint">Drag to orbit · scroll / pinch to zoom · click the 3D buttons to simulate discharge or charge</div>
+ <div id="vr-toast" role="status"></div>
+</section>
+<main>
+<div class="grid">
+<section class="card"><div class="row"><h2>State of Charge</h2><span class="pill">Coulomb counting</span></div><div class="metric" id="soc">75.0%</div><div class="bar"><div class="fill" id="socbar"></div></div><div class="sub">Estimated remaining charge relative to usable capacity</div>
+<label>Initial SoC (%)</label><input id="initial" type="number" min="0" max="100" value="75">
+<label>Current (A), positive = discharge</label><input id="current" type="number" step="0.1" value="2">
+<label>Elapsed time (minutes)</label><input id="minutes" type="number" min="0" value="30">
+<label>Usable pack capacity (Ah)</label><input id="capacity" type="number" min="0.1" step="0.1" value="20">
+<button onclick="estimateSoc()">Estimate SoC</button><button class="secondary" onclick="resetSoc()">Reset</button></section>
+<section class="card"><div class="row"><h2>State of Health</h2><span class="pill">Capacity method</span></div><div class="metric" id="soh">92.0%</div><div class="bar"><div class="fill" id="sohbar"></div></div><div class="sub">Measured full-charge capacity / rated capacity × 100</div>
+<label>Rated capacity (Ah)</label><input id="rated" type="number" min="0.1" step="0.1" value="20">
+<label>Measured discharge capacity (Ah)</label><input id="measured" type="number" min="0" step="0.1" value="18.4">
+<button onclick="estimateSoh()">Estimate SoH</button><button class="secondary" onclick="document.getElementById('measured').value=20;document.getElementById('rated').value=20;estimateSoh()">New-battery example</button></section>
+<section class="card"><h2>Pack configuration</h2><label>Cells in series (Ns)</label><input id="ns" type="number" min="1" value="4">
+<label>Parallel strings (Np)</label><input id="np" type="number" min="1" value="5">
+<label>Nominal cell voltage (V)</label><input id="cellv" type="number" step="0.01" value="3.6">
+<label>Cell capacity (Ah)</label><input id="cellcap" type="number" step="0.1" value="4">
+<div class="note" id="pack">Pack: 14.4 V nominal, 20 Ah, 288 Wh</div><button onclick="packCalc()">Calculate pack rating</button></section>
+</div>
+<div class="grid" style="margin-top:16px">
+<section class="card"><h2>SoC discharge trace</h2><canvas id="chart" width="800" height="260"></canvas><div class="sub">The trace updates after each SoC calculation.</div></section>
+<section class="card"><h2>Estimator notes</h2><p><b>SoC:</b> SoC(t) = SoC(0) − 100 × ∫I dt / (3600 × Cusable). Positive current represents discharge.</p><p><b>SoH:</b> SoH = Cmeasured / Crated × 100.</p><p><b>Pack:</b> Vpack = Ns × Vcell; Cpack = Np × Ccell; E ≈ Vpack × Cpack.</p><div class="note">Educational model. It does not replace a battery management system, calibrated sensors, cell balancing, thermal protection, or laboratory capacity testing.</div></section>
+</div>
+</main><footer>Academic project demonstrator | Ayush Srivastava | Roll No. 2507340130022</footer>
+<script src="lib/three.min.js"></script>
+<script src="js/battery-vr.js"></script>
+<script>
+let trace=[75];
+function clamp(x,a,b){return Math.max(a,Math.min(b,x))}
+function estimateSoc(){
+ let s=Number(document.getElementById('initial').value),i=Number(document.getElementById('current').value),
+ m=Number(document.getElementById('minutes').value),c=Number(document.getElementById('capacity').value);
+ if(![s,i,m,c].every(Number.isFinite)||c<=0||m<0){alert('Enter valid values. Capacity must be greater than zero.');return}
+ let result=clamp(s-(i*(m/60)/c)*100,0,100);
+ document.getElementById('soc').textContent=result.toFixed(1)+'%';
+ document.getElementById('socbar').style.width=result+'%';
+ trace.push(result);if(trace.length>30)trace.shift();draw();syncVR();
+}
+function resetSoc(){document.getElementById('initial').value=75;document.getElementById('current').value=2;document.getElementById('minutes').value=30;document.getElementById('capacity').value=20;trace=[75];estimateSoc()}
+function estimateSoh(){
+ let r=Number(document.getElementById('rated').value),m=Number(document.getElementById('measured').value);
+ if(!Number.isFinite(r)||!Number.isFinite(m)||r<=0||m<0){alert('Enter valid positive capacity values.');return}
+ let x=m/r*100;document.getElementById('soh').textContent=x.toFixed(1)+'%';document.getElementById('sohbar').style.width=clamp(x,0,100)+'%';syncVR();
+}
+function packCalc(){
+ let ns=Number(document.getElementById('ns').value),np=Number(document.getElementById('np').value),v=Number(document.getElementById('cellv').value),c=Number(document.getElementById('cellcap').value);
+ if(![ns,np,v,c].every(Number.isFinite)||ns<1||np<1||v<=0||c<=0){alert('Enter valid pack parameters.');return}
+ let V=ns*v,C=np*c;document.getElementById('pack').textContent=`Pack: ${V.toFixed(2)} V nominal, ${C.toFixed(2)} Ah, ${(V*C).toFixed(1)} Wh`;syncVR();
+}
+function draw(){
+ let cv=document.getElementById('chart'),ctx=cv.getContext('2d'),w=cv.width,h=cv.height;ctx.clearRect(0,0,w,h);
+ ctx.strokeStyle='#40536c';ctx.lineWidth=1;for(let k=0;k<=4;k++){let y=20+k*(h-40)/4;ctx.beginPath();ctx.moveTo(42,y);ctx.lineTo(w-15,y);ctx.stroke()}
+ ctx.fillStyle='#9db0c9';ctx.font='15px sans-serif';ctx.fillText('100%',4,27);ctx.fillText('0%',12,h-14);
+ ctx.strokeStyle='#55d6be';ctx.lineWidth=3;ctx.beginPath();trace.forEach((v,i)=>{let x=45+i*(w-65)/Math.max(1,trace.length-1),y=20+(100-v)*(h-40)/100;i?ctx.lineTo(x,y):ctx.moveTo(x,y)});ctx.stroke();
+}
+
+/* ---- bridge to the 3D / VR scene ---- */
+const $=id=>document.getElementById(id);
+function syncVR(){
+ if(!window.BatteryVR)return;
+ BatteryVR.set({soc:parseFloat($('soc').textContent),soh:parseFloat($('soh').textContent),ns:+$('ns').value,np:+$('np').value,
+  cellV:+$('cellv').value,cellAh:+$('cellcap').value,current:+$('current').value,capacity:+$('capacity').value,
+  rated:+$('rated').value,measured:+$('measured').value,trace:trace});
+}
+let lastTrace=0;
+if(window.BatteryVR){
+ BatteryVR.onSim=function(soc,done){
+  $('soc').textContent=soc.toFixed(1)+'%';$('socbar').style.width=soc+'%';
+  const n=performance.now();if(done||n-lastTrace>400){lastTrace=n;trace.push(soc);if(trace.length>30)trace.shift();draw();BatteryVR.state.trace=trace}
+ };
+ BatteryVR.onReset=resetSoc;
+}
+['current','capacity','ns','np','cellv','cellcap','rated','measured'].forEach(id=>$(id).addEventListener('input',syncVR));
+estimateSoc();estimateSoh();packCalc();
+</script></body></html>
