@@ -1,38 +1,209 @@
+
 {
   "version": 2.0,
   "questions": [
     {
-      "question": "This is a Sample Question 1?",
+      "question": "A battery has a rated capacity of 100 Ah. If its remaining charge is 35 Ah, what is its State of Charge (SoC)?",
       "answers": {
-        "a": "answer1",
-        "b": "answer2",
-        "c": "answer3",
-        "d": "answer4"
+        "a": "25%",
+        "b": "35%",
+        "c": "65%",
+        "d": "75%"
       },
       "explanations": {
-        "a": "Explanation 1  <a href='www.google.com'>here</a>",
-        "b": "Explanation 2",
-        "c": "Explanation 2",
-        "d": "Explanation 2"
+        "a": "25% is not the ratio of remaining charge to rated capacity.",
+        "b": "Correct! SoC = (35 / 100) × 100 = 35%.",
+        "c": "65% represents the percentage of capacity already used.",
+        "d": "75% would mean 75 Ah remains in the battery."
+      },
+      "correctAnswer": "b",
+      "difficulty": "beginner"
+    },
+    {
+      "question": "A lithium-ion battery originally had a capacity of 120 Ah. Its present maximum capacity is 90 Ah. What is its capacity-based State of Health (SoH)?",
+      "answers": {
+        "a": "25%",
+        "b": "50%",
+        "c": "75%",
+        "d": "90%"
+      },
+      "explanations": {
+        "a": "25% represents the percentage of original capacity lost.",
+        "b": "50% would mean only 60 Ah of the original capacity remains.",
+        "c": "Correct! SoH = (90 / 120) × 100 = 75%.",
+        "d": "90 Ah is the present capacity, not the SoH percentage."
+      },
+      "correctAnswer": "c",
+      "difficulty": "beginner"
+    },
+    {
+      "question": "Which method estimates battery SoC by measuring and accumulating the current entering or leaving the battery over time?",
+      "answers": {
+        "a": "Coulomb Counting",
+        "b": "Open Circuit Voltage method",
+        "c": "Temperature measurement",
+        "d": "Resistance measurement"
+      },
+      "explanations": {
+        "a": "Correct! Coulomb counting estimates SoC by tracking the electric charge flowing into and out of the battery over time.",
+        "b": "OCV-based estimation uses the battery's open-circuit voltage to estimate SoC.",
+        "c": "Temperature measurement alone does not track accumulated electric charge.",
+        "d": "Resistance measurement can help assess battery condition but does not directly accumulate charge."
       },
       "correctAnswer": "a",
       "difficulty": "beginner"
     },
     {
-      "question": "This is a Sample Question 2?",
+      "question": "A battery is discharged at a constant current of 4 A for 3 hours. How much charge has been removed?",
       "answers": {
-        "a": "answer1",
-        "b": "answer2",
-        "c": "answer3",
-        "d": "answer4"
+        "a": "7 Ah",
+        "b": "12 Ah",
+        "c": "4 Ah",
+        "d": "1.33 Ah"
       },
       "explanations": {
-        "a": "Explanation 1  <a href='www.google.com'>here</a>",
-        "b": "Explanation 2",
-        "c": "Explanation 2",
-        "d": "Explanation 2"
+        "a": "7 Ah is not the product of current and time.",
+        "b": "Correct! Charge removed = Current × Time = 4 × 3 = 12 Ah.",
+        "c": "4 Ah would be removed in one hour at 4 A.",
+        "d": "1.33 Ah results from dividing current by time, which is incorrect."
+      },
+      "correctAnswer": "b",
+      "difficulty": "beginner"
+    },
+    {
+      "question": "Which formula is used to calculate electrical power in a battery circuit?",
+      "answers": {
+        "a": "P = V × I",
+        "b": "P = V / I",
+        "c": "P = I / R",
+        "d": "P = V + I"
+      },
+      "explanations": {
+        "a": "Correct! Electrical power is the product of voltage and current.",
+        "b": "Dividing voltage by current gives resistance, not power.",
+        "c": "Current divided by resistance is not the power formula.",
+        "d": "Voltage and current cannot simply be added to calculate power."
+      },
+      "correctAnswer": "a",
+      "difficulty": "beginner"
+    },
+    {
+      "question": "A battery has an open-circuit voltage of 4.0 V. What does Open Circuit Voltage (OCV) mean?",
+      "answers": {
+        "a": "Voltage measured when the battery is delivering maximum current",
+        "b": "Voltage measured when no external current is flowing",
+        "c": "Voltage measured only during charging",
+        "d": "The voltage drop across an external resistor"
+      },
+      "explanations": {
+        "a": "Maximum current is not the condition for measuring OCV.",
+        "b": "Correct! OCV is the battery terminal voltage measured when it is not supplying or receiving external current, after an appropriate relaxation period.",
+        "c": "OCV is not limited to charging conditions.",
+        "d": "This describes a voltage drop in a circuit."
+      },
+      "correctAnswer": "b",
+      "difficulty": "beginner"
+    },
+    {
+      "question": "Which of the following is a common indicator of lithium-ion battery ageing?",
+      "answers": {
+        "a": "Increase in available capacity",
+        "b": "Decrease in internal resistance",
+        "c": "Decrease in maximum charge capacity and increase in internal resistance",
+        "d": "Permanent increase in battery voltage"
+      },
+      "explanations": {
+        "a": "Battery ageing generally reduces available capacity rather than increasing it.",
+        "b": "Internal resistance commonly increases as a battery ages.",
+        "c": "Correct! Capacity loss and increasing internal resistance are common indicators of battery degradation.",
+        "d": "Ageing does not cause a permanent increase in battery voltage."
       },
       "correctAnswer": "c",
+      "difficulty": "beginner"
+    },
+    {
+      "question": "A battery has a voltage of 24 V and supplies a current of 5 A. Calculate its electrical power.",
+      "answers": {
+        "a": "29 W",
+        "b": "120 W",
+        "c": "19 W",
+        "d": "4.8 W"
+      },
+      "explanations": {
+        "a": "29 W is obtained by adding voltage and current, which is incorrect.",
+        "b": "Correct! P = V × I = 24 × 5 = 120 W.",
+        "c": "19 W is not the result of the power formula.",
+        "d": "4.8 is obtained by dividing voltage by current, which gives resistance."
+      },
+      "correctAnswer": "b",
+      "difficulty": "beginner"
+    },
+    {
+      "question": "Why is SoC estimation important in a lithium-ion battery management system (BMS)?",
+      "answers": {
+        "a": "To determine the battery's physical dimensions",
+        "b": "To estimate the remaining available charge and help manage battery operation",
+        "c": "To identify the battery manufacturer",
+        "d": "To increase the battery's original capacity"
+      },
+      "explanations": {
+        "a": "SoC estimation does not determine physical dimensions.",
+        "b": "Correct! SoC helps the BMS estimate remaining charge and manage charging and discharging safely.",
+        "c": "SoC does not identify the manufacturer.",
+        "d": "Estimation does not increase the battery's actual capacity."
+      },
+      "correctAnswer": "b",
+      "difficulty": "beginner"
+    },
+    {
+      "question": "If the internal resistance of a battery increases while the current remains constant, what happens to the internal voltage drop?",
+      "answers": {
+        "a": "It increases",
+        "b": "It decreases",
+        "c": "It becomes zero",
+        "d": "It remains unchanged"
+      },
+      "explanations": {
+        "a": "Correct! According to V = I × R, increasing resistance at constant current increases the internal voltage drop.",
+        "b": "The voltage drop does not decrease when resistance increases at constant current.",
+        "c": "The voltage drop is not zero when current and resistance are non-zero.",
+        "d": "The voltage drop changes because resistance has increased."
+      },
+      "correctAnswer": "a",
+      "difficulty": "beginner"
+    },
+    {
+      "question": "A battery pack consists of four identical 3.7 V cells connected in series. What is the nominal voltage of the pack?",
+      "answers": {
+        "a": "3.7 V",
+        "b": "7.4 V",
+        "c": "11.1 V",
+        "d": "14.8 V"
+      },
+      "explanations": {
+        "a": "3.7 V is the nominal voltage of one cell.",
+        "b": "7.4 V would be the voltage of two identical cells in series.",
+        "c": "11.1 V would be the voltage of three identical cells in series.",
+        "d": "Correct! Series voltages add: 4 × 3.7 = 14.8 V."
+      },
+      "correctAnswer": "d",
+      "difficulty": "beginner"
+    },
+    {
+      "question": "During a battery simulation, the SoC decreases from 80% to 30%. What does this change indicate?",
+      "answers": {
+        "a": "The battery has gained charge",
+        "b": "The battery has lost 50 percentage points of its charge level",
+        "c": "The battery's SoH has increased by 50%",
+        "d": "The battery has become fully charged"
+      },
+      "explanations": {
+        "a": "A decrease in SoC indicates a reduction in remaining charge, not a gain.",
+        "b": "Correct! The SoC has decreased by 80 - 30 = 50 percentage points.",
+        "c": "SoC and SoH are different battery parameters.",
+        "d": "30% SoC does not mean the battery is fully charged."
+      },
+      "correctAnswer": "b",
       "difficulty": "beginner"
     }
   ]
