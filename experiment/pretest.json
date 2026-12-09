@@ -1,38 +1,209 @@
+
 {
   "version": 2.0,
   "questions": [
     {
-      "question": "This is a Sample Question 1?",
+      "question": "A battery has a rated capacity of 100 Ah. If 50 Ah of charge remains, what percentage of its capacity is available?",
       "answers": {
-        "a": "answer1",
-        "b": "answer2",
-        "c": "answer3",
-        "d": "answer4"
+        "a": "25%",
+        "b": "50%",
+        "c": "75%",
+        "d": "100%"
       },
       "explanations": {
-        "a": "Explanation 1  <a href='www.google.com'>here</a>",
-        "b": "Explanation 2",
-        "c": "Explanation 2",
-        "d": "Explanation 2"
+        "a": "25% would mean only 25 Ah remains in a 100 Ah battery.",
+        "b": "Correct! (50 / 100) × 100 = 50%.",
+        "c": "75% would mean 75 Ah remains in the battery.",
+        "d": "100% means the battery is completely charged."
+      },
+      "correctAnswer": "b",
+      "difficulty": "beginner"
+    },
+    {
+      "question": "Which mathematical operation is used to calculate a percentage?",
+      "answers": {
+        "a": "Divide the part by the whole and multiply by 100",
+        "b": "Multiply the part by the whole",
+        "c": "Add the part and the whole",
+        "d": "Subtract the part from the whole"
+      },
+      "explanations": {
+        "a": "Correct! Percentage = (Part / Whole) × 100.",
+        "b": "Multiplication alone does not give a percentage.",
+        "c": "Addition does not calculate a percentage.",
+        "d": "Subtraction calculates a difference, not a percentage."
       },
       "correctAnswer": "a",
       "difficulty": "beginner"
     },
     {
-      "question": "This is a Sample Question 2?",
+      "question": "What is the SI unit of electric current?",
       "answers": {
-        "a": "answer1",
-        "b": "answer2",
-        "c": "answer3",
-        "d": "answer4"
+        "a": "Volt",
+        "b": "Ohm",
+        "c": "Ampere",
+        "d": "Watt"
       },
       "explanations": {
-        "a": "Explanation 1  <a href='www.google.com'>here</a>",
-        "b": "Explanation 2",
-        "c": "Explanation 2",
-        "d": "Explanation 2"
+        "a": "Volt is the unit of electrical potential difference.",
+        "b": "Ohm is the unit of electrical resistance.",
+        "c": "Correct! Electric current is measured in amperes (A).",
+        "d": "Watt is the unit of electrical power."
       },
       "correctAnswer": "c",
+      "difficulty": "beginner"
+    },
+    {
+      "question": "Which formula represents Ohm's Law?",
+      "answers": {
+        "a": "V = I × R",
+        "b": "P = V × I",
+        "c": "Q = I × t",
+        "d": "E = P × t"
+      },
+      "explanations": {
+        "a": "Correct! Ohm's Law states that voltage equals current multiplied by resistance.",
+        "b": "This is the formula for electrical power.",
+        "c": "This formula relates electric charge to current and time.",
+        "d": "This formula calculates electrical energy from power and time."
+      },
+      "correctAnswer": "a",
+      "difficulty": "beginner"
+    },
+    {
+      "question": "A battery supplies a current of 2 A at a voltage of 12 V. What is its electrical power?",
+      "answers": {
+        "a": "6 W",
+        "b": "10 W",
+        "c": "14 W",
+        "d": "24 W"
+      },
+      "explanations": {
+        "a": "6 W is incorrect because power is not calculated by dividing voltage by current.",
+        "b": "10 W is not the result of the power formula.",
+        "c": "14 W is not the result of multiplying voltage and current.",
+        "d": "Correct! P = V × I = 12 × 2 = 24 W."
+      },
+      "correctAnswer": "d",
+      "difficulty": "beginner"
+    },
+    {
+      "question": "What does the unit Ah (ampere-hour) represent in a battery?",
+      "answers": {
+        "a": "Electrical resistance",
+        "b": "Battery capacity",
+        "c": "Electrical power",
+        "d": "Battery temperature"
+      },
+      "explanations": {
+        "a": "Resistance is measured in ohms.",
+        "b": "Correct! Ampere-hour represents the electric charge capacity of a battery.",
+        "c": "Power is measured in watts.",
+        "d": "Temperature is measured in degrees Celsius or kelvin."
+      },
+      "correctAnswer": "b",
+      "difficulty": "beginner"
+    },
+    {
+      "question": "A battery supplies a constant current of 5 A for 2 hours. How much charge is delivered in ampere-hours?",
+      "answers": {
+        "a": "2.5 Ah",
+        "b": "5 Ah",
+        "c": "10 Ah",
+        "d": "15 Ah"
+      },
+      "explanations": {
+        "a": "2.5 Ah would result from dividing current by time.",
+        "b": "5 Ah would be delivered in one hour at 5 A.",
+        "c": "Correct! Capacity delivered = Current × Time = 5 × 2 = 10 Ah.",
+        "d": "15 Ah is not the result of multiplying current by time."
+      },
+      "correctAnswer": "c",
+      "difficulty": "beginner"
+    },
+    {
+      "question": "What does State of Charge (SoC) indicate?",
+      "answers": {
+        "a": "The remaining charge in a battery relative to its full charge capacity",
+        "b": "The physical size of a battery",
+        "c": "The manufacturing date of a battery",
+        "d": "The maximum voltage of a battery"
+      },
+      "explanations": {
+        "a": "Correct! SoC indicates how much charge is currently available compared with the battery's full charge capacity.",
+        "b": "SoC is not related to the physical dimensions of a battery.",
+        "c": "SoC does not indicate when a battery was manufactured.",
+        "d": "Voltage and SoC are related in some estimation methods, but they are not the same quantity."
+      },
+      "correctAnswer": "a",
+      "difficulty": "beginner"
+    },
+    {
+      "question": "A lithium-ion battery has a full charge capacity of 80 Ah and currently contains 60 Ah. What is its SoC?",
+      "answers": {
+        "a": "25%",
+        "b": "60%",
+        "c": "75%",
+        "d": "80%"
+      },
+      "explanations": {
+        "a": "25% is not the ratio of remaining capacity to full capacity.",
+        "b": "60 Ah is the remaining capacity, not the percentage.",
+        "c": "Correct! SoC = (60 / 80) × 100 = 75%.",
+        "d": "80 Ah is the full charge capacity, not the SoC percentage."
+      },
+      "correctAnswer": "c",
+      "difficulty": "beginner"
+    },
+    {
+      "question": "What does State of Health (SoH) indicate in a lithium-ion battery?",
+      "answers": {
+        "a": "The current charging percentage",
+        "b": "The overall condition of a battery compared with its original condition",
+        "c": "The battery's operating temperature",
+        "d": "The instantaneous electric current"
+      },
+      "explanations": {
+        "a": "This describes SoC rather than SoH.",
+        "b": "Correct! SoH indicates how much of the battery's original performance or capacity remains.",
+        "c": "Temperature is an operating condition, not the definition of SoH.",
+        "d": "Current is measured in amperes and does not directly represent SoH."
+      },
+      "correctAnswer": "b",
+      "difficulty": "beginner"
+    },
+    {
+      "question": "A battery originally had a capacity of 100 Ah. Due to ageing, its maximum capacity has decreased to 80 Ah. What is its capacity-based SoH?",
+      "answers": {
+        "a": "20%",
+        "b": "50%",
+        "c": "80%",
+        "d": "100%"
+      },
+      "explanations": {
+        "a": "20% represents the percentage of capacity lost, not the remaining capacity-based SoH.",
+        "b": "50% would mean the battery retains only half of its original capacity.",
+        "c": "Correct! SoH = (80 / 100) × 100 = 80%.",
+        "d": "100% would mean the battery retains its original capacity."
+      },
+      "correctAnswer": "c",
+      "difficulty": "beginner"
+    },
+    {
+      "question": "Which factor can contribute to the degradation of a lithium-ion battery over time?",
+      "answers": {
+        "a": "Repeated charge and discharge cycles",
+        "b": "Battery ageing",
+        "c": "Exposure to unsuitable operating temperatures",
+        "d": "All of the above"
+      },
+      "explanations": {
+        "a": "Repeated cycling can gradually reduce battery performance and capacity.",
+        "b": "Chemical ageing can reduce the battery's available capacity over time.",
+        "c": "Unsuitable temperatures can accelerate battery degradation.",
+        "d": "Correct! All these factors can contribute to lithium-ion battery degradation."
+      },
+      "correctAnswer": "d",
       "difficulty": "beginner"
     }
   ]
