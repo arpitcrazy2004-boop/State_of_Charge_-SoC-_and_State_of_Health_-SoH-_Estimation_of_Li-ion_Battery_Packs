@@ -1,122 +1,1249 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Li-ion Battery SoC & SoH Estimator</title>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SoC and SoH Estimation of Li-ion Battery Packs | Virtual Labs</title>
 <style>
-:root{--bg:#0b1220;--panel:#121e31;--line:#263a56;--ink:#edf4ff;--muted:#9db0c9;--accent:#55d6be;--blue:#7db8ff}
-*{box-sizing:border-box}body{margin:0;background:linear-gradient(135deg,#09111e,#10223a);color:var(--ink);font:15px/1.5 system-ui,Segoe UI,Arial}
-header{padding:26px 5vw 18px;border-bottom:1px solid var(--line)}h1{font-size:clamp(24px,4vw,38px);margin:0 0 6px}header p{color:var(--muted);margin:0}
-main{max-width:1200px;margin:24px auto;padding:0 18px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(245px,1fr));gap:16px}
-.card{background:rgba(18,30,49,.94);border:1px solid var(--line);border-radius:16px;padding:18px;box-shadow:0 12px 28px #0003}
-.card h2{font-size:17px;margin:0 0 12px}.metric{font-size:34px;font-weight:750;letter-spacing:-1px}.sub{color:var(--muted);font-size:13px}
-label{display:block;color:#c8d7e9;margin:12px 0 5px}input,select{width:100%;padding:10px;border-radius:9px;border:1px solid #39516e;background:#0b1728;color:var(--ink)}
-button{border:0;border-radius:10px;padding:11px 15px;background:var(--accent);color:#06221f;font-weight:750;cursor:pointer;margin:8px 7px 0 0}button.secondary{background:#29415f;color:var(--ink)}
-.bar{height:12px;background:#263a56;border-radius:20px;overflow:hidden;margin:10px 0}.fill{height:100%;background:var(--accent);width:0%;transition:width .25s}
-canvas{width:100%;height:230px;background:#0a1627;border-radius:10px;border:1px solid var(--line)}
-.note{border-left:3px solid var(--blue);padding:10px 12px;background:#0c1b2d;color:#c8d7e9;border-radius:5px;margin-top:14px}
-footer{text-align:center;color:var(--muted);padding:28px;font-size:12px}
-.row{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}.pill{color:var(--accent);font-size:12px;border:1px solid #2b665e;padding:3px 8px;border-radius:20px}
-
-/* ---- 3D / VR stage ---- */
-body.lock{overflow:hidden}
-#vr-stage{position:relative;height:min(74vh,720px);min-height:440px;background:#050b16;border-bottom:1px solid var(--line);overflow:hidden;touch-action:none}
-#vr-stage canvas{display:block;width:100%;height:100%;background:#050b16;border:0;border-radius:0;touch-action:none}
-#vr-stage.stage-full{position:fixed;inset:0;z-index:1000;height:100vh;height:100dvh;max-height:none;min-height:0}
-.vr-bar{position:absolute;left:14px;right:14px;top:12px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;pointer-events:none}
-.vr-bar>*{pointer-events:auto}.vr-title{margin-right:auto;font-weight:750;letter-spacing:.3px;text-shadow:0 2px 10px #000a}.vr-title small{display:block;font-weight:500;color:var(--muted);font-size:12px}
-.vr-bar button{margin:0;padding:9px 14px;font-size:14px;background:rgba(18,30,49,.82);color:var(--ink);border:1px solid #3a557a;backdrop-filter:blur(6px)}
-.vr-bar button.primary{background:var(--accent);color:#06221f;border-color:var(--accent)}.vr-bar button.primary.off{background:rgba(18,30,49,.82);color:#9db0c9;border-color:#3a557a}
-.vr-bar button:hover{filter:brightness(1.15)}
-.vr-hint{position:absolute;left:14px;bottom:12px;color:#9db0c9;font-size:12.5px;text-shadow:0 1px 6px #000;pointer-events:none}
-#btn-exit{display:none}
-#vr-stage.stereo .vr-bar{justify-content:center}#vr-stage.stereo .vr-bar>*{display:none}#vr-stage.stereo #btn-exit{display:block;padding:8px 18px}
-#vr-stage.stereo .vr-hint,#vr-stage.in-xr .vr-hint{display:none}
-#vr-stage.stereo::after{content:"";position:absolute;top:0;bottom:0;left:50%;width:2px;background:#000;pointer-events:none}
-#vr-toast{position:absolute;left:50%;bottom:44px;transform:translateX(-50%) translateY(10px);max-width:min(560px,90%);background:rgba(8,18,34,.94);border:1px solid var(--accent);padding:10px 14px;border-radius:10px;font-size:13px;opacity:0;transition:.25s;pointer-events:none;text-align:center}
-#vr-toast.show{opacity:1;transform:translateX(-50%)}
-.vr-fail{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:24px;color:var(--muted)}
-#vr-stage.no-webgl .vr-bar,#vr-stage.no-webgl .vr-hint{display:none}
-@media(max-width:640px){#vr-stage{height:62vh}.vr-title small{display:none}.vr-bar button{padding:8px 10px;font-size:13px}}
-</style></head><body>
-<header><h1>Li-ion Battery Pack Monitor</h1><p>Interactive 3D / VR State of Charge (SoC) and State of Health (SoH) estimation demonstrator</p></header>
-<section id="vr-stage" aria-label="Interactive 3D battery pack">
- <div class="vr-bar"><div class="vr-title">3D Battery Pack<small>Live view of your SoC / SoH / pack inputs</small></div>
-  <button id="btn-vr" class="primary" title="Needs a WebXR headset (Meta Quest, PC-VR) and HTTPS">🥽 Enter VR</button>
-  <button id="btn-cardboard" title="Split-screen stereo for a phone in a Cardboard-style viewer">📱 Phone VR</button>
-  <button id="btn-full">⛶ Fullscreen</button><button id="btn-exit">✕ Exit</button></div>
- <div class="vr-hint">Drag to orbit · scroll / pinch to zoom · click the 3D buttons to simulate discharge or charge</div>
- <div id="vr-toast" role="status"></div>
-</section>
+:root{--blue:#4d8eae;--deep:#315d78;--orange:#f07820;--line:#e5e9ec;--text:#263746;--muted:#667784;--soft:#f7fafb}
+*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;font-family:Arial,Helvetica,sans-serif;color:var(--text);background:#fff}
+.topbar{height:106px;border-bottom:8px solid #f47716;display:flex;align-items:center;position:sticky;top:0;background:#fff;z-index:20}
+.hamb{width:88px;height:106px;border:0;border-right:1px solid #e5e5e5;background:#fff;font-size:30px;color:#888;cursor:pointer}
+.brand{padding:0 38px;display:flex;align-items:center;gap:12px}.brandmark{width:56px;height:54px;border:4px solid #4d9ab7;border-radius:12px 12px 18px 18px;display:grid;place-items:center;color:#78b842;font-size:30px;position:relative}.brandmark:before{content:"";position:absolute;width:14px;height:15px;background:#78b842;top:-13px;border-radius:0 0 8px 8px}.brandname{font-size:31px;line-height:26px;color:#4084a4;font-weight:500}.brandname span{display:block;color:#91b95a;font-weight:400}.tagline{font-size:9px;color:#777;margin-top:6px}
+.breadcrumb{font-size:30px;color:#5685a1;padding:34px 30px 24px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.shell{display:flex;min-height:calc(100vh - 190px)}.sidebar{width:194px;flex:0 0 194px;border-right:1px solid #e1e5e8;padding:18px 0;background:#fff;transition:margin .25s}
+.sidebar a{display:block;text-decoration:none;color:#536777;font-size:21px;font-weight:600;padding:13px 28px;cursor:pointer}.sidebar a:hover{color:var(--orange)}.sidebar a.active{color:var(--orange)}
+main{flex:1;min-width:0;padding:28px 34px 70px 60px;max-width:1500px}
+.page-title{font-size:36px;font-weight:400;color:#4e91b0;text-align:right;border-bottom:1px solid var(--line);padding:0 0 14px;margin:0 0 22px}
+.section{display:none;animation:fade .18s ease}.section.active{display:block}@keyframes fade{from{opacity:.5;transform:translateY(4px)}to{opacity:1;transform:none}}
+h2{font-size:25px;color:#3f7897;font-weight:500;margin:28px 0 12px}h3{font-size:19px;color:#405c70;margin:22px 0 9px}p,li{font-size:17px;line-height:1.7}p{margin:10px 0 15px}ul,ol{padding-left:26px}
+.lead{font-size:21px;color:#253746}.callout{background:#f5f9fb;border-left:4px solid #5c9fbd;padding:15px 18px;margin:18px 0;line-height:1.65}.warning{border-left-color:#e98a35;background:#fff8f1}
+.formula{background:#f7fafb;border:1px solid #e4ebef;border-radius:6px;padding:16px 20px;font-family:Georgia,serif;font-size:21px;text-align:center;margin:14px 0;color:#294b60}
+table{border-collapse:collapse;width:100%;margin:15px 0;font-size:15px}th,td{border:1px solid #dfe6ea;padding:11px;text-align:left;vertical-align:top;line-height:1.5}th{background:#f1f6f8;color:#355f77}
+button,.btn{background:#4c8eac;color:white;border:0;border-radius:4px;padding:10px 17px;font-size:15px;cursor:pointer}button:hover,.btn:hover{background:#326d8d}.secondary{background:#edf3f6;color:#355b70;border:1px solid #cddce4}.secondary:hover{background:#dfeaf0}
+.quiz-q{padding:15px 0;border-bottom:1px solid #e6ecef}.quiz-q p{font-weight:600;margin:0 0 8px}.quiz-q label{display:block;padding:5px 0;font-size:16px;cursor:pointer}.result{margin-top:14px;padding:12px;background:#f1f7f4;border-left:4px solid #4b9b71;display:none}
+.quiz-q label.opt-correct{background:#eaf7ef;border-left:3px solid #3c8d5f;border-radius:3px;padding-left:8px;padding-right:8px;color:#1f4d33}
+.quiz-q label.opt-wrong{background:#fdeeed;border-left:3px solid #c94a4a;border-radius:3px;padding-left:8px;padding-right:8px;color:#6e2323}
+.exp-toggle{margin-top:8px;padding:6px 12px;font-size:13px;background:#edf3f6;color:#355b70;border:1px solid #cddce4;border-radius:4px}
+.exp-toggle:hover{background:#dfeaf0;color:#264658}
+.exp-panel{display:none;margin-top:8px;padding:10px 12px;background:#f7fafb;border-left:3px solid #4c8eac;border-radius:3px;font-size:15px;line-height:1.55;color:#355f77}
+.exp-panel.open{display:block}
+#simulation .simgrid{display:grid;grid-template-columns:minmax(340px,1.35fr) minmax(270px,.85fr);gap:18px;margin-top:16px;align-items:start}
+#simulation .sim-card{border:1px solid #dce5ea;border-radius:7px;padding:16px;background:#fff;min-width:0}
+#simulation .sim-card h3{margin-top:0}
+#simulation .scene-wrap{height:430px;background:radial-gradient(ellipse at center,#122942,#07111f);border-radius:6px;position:relative;overflow:hidden;border:1px solid #233c52}
+#simulation .scene-wrap canvas{width:100%;height:100%;display:block;touch-action:none}
+#simulation .hover-tip{position:absolute;top:12px;left:12px;max-width:calc(100% - 24px);background:rgba(7,17,31,.9);color:#e6f6ff;border:1px solid rgba(114,209,235,.55);border-radius:5px;padding:7px 11px;font-size:12px;line-height:1.4;pointer-events:none;display:none;z-index:3}
+#simulation .hover-tip.visible{display:block}
+#simulation .hover-tip strong{color:#6ee7f9;display:block;font-size:12px;letter-spacing:.03em}
+#simulation .scene-toolbar{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px}
+#simulation .scene-note{font-size:12px;color:#5c6e7b;margin:0}
+#simulation .vr-btn{padding:6px 12px;font-size:12px;border-radius:4px}
+#simulation .bench-legend{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;font-size:12px;color:#465d6d}
+#simulation .bench-tag{background:#f4f8fa;border:1px solid #dde6ec;border-radius:4px;padding:4px 8px}
+#simulation .metrics{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+#simulation .metric{background:#f6f9fa;padding:12px;border-radius:5px}
+#simulation .metric small{display:block;color:#6c7d88;font-size:12px;text-transform:uppercase;letter-spacing:.04em}
+#simulation .metric strong{font-size:24px;color:#315f79;display:block;margin-top:5px}
+#simulation .bar{height:7px;background:#e0e8ec;border-radius:8px;overflow:hidden;margin-top:7px}
+#simulation .bar span{height:100%;display:block;background:#73ad68;width:82%;transition:width .2s}
+#simulation .control{margin:14px 0}
+#simulation .control label{display:flex;justify-content:space-between;font-size:14px;color:#465d6d;margin-bottom:6px}
+#simulation .control output{font-variant-numeric:tabular-nums;font-weight:600;color:#2f5d78}
+#simulation .control input{width:100%;accent-color:#4b91af}
+#simulation #socChart{width:100%;height:175px;display:block;border:1px solid #edf1f3;background:#fbfdfe;margin-top:10px}
+.references li{margin-bottom:10px}.references a{color:#397e9f}
+.feedback input,.feedback textarea{width:100%;padding:11px;border:1px solid #ccd8de;border-radius:4px;font:inherit;margin:6px 0 14px}.feedback textarea{min-height:110px;resize:vertical}
+.footer{margin-top:40px;border-top:1px solid #e5eaed;padding-top:15px;color:#82909a;font-size:13px}
+@media(max-width:850px){.breadcrumb{font-size:22px;padding:24px 18px}.sidebar{width:165px;flex-basis:165px}.sidebar a{font-size:17px;padding:12px 18px}main{padding:22px 20px}.page-title{font-size:28px}#simulation .simgrid{grid-template-columns:1fr}#simulation .scene-wrap{height:360px}}
+@media(max-width:600px){.topbar{height:78px;border-bottom-width:6px}.hamb{height:78px;width:58px}.brand{padding:0 16px}.brandname{font-size:25px}.brandmark{width:45px;height:45px}.breadcrumb{font-size:17px;padding:18px 14px}.shell{min-height:calc(100vh - 130px)}.sidebar{width:0;flex-basis:0;overflow:hidden;padding:0;border:0}.sidebar.open{width:190px;flex-basis:190px;border-right:1px solid #e1e5e8;padding:10px 0}main{padding:18px 14px 50px}.page-title{font-size:24px;text-align:left}.lead{font-size:18px}p,li{font-size:15px}#simulation .metrics{grid-template-columns:1fr 1fr}#simulation .scene-wrap{height:300px}}
+</style>
+</head>
+<body>
+<header class="topbar">
+<button type="button" class="hamb" id="menuBtn" aria-label="Toggle navigation">☰</button>
+<div class="brand"><div class="brandmark">⚗</div><div><div class="brandname">Virtual<span>Labs</span></div><div class="tagline">An educational virtual laboratory</div></div></div>
+</header>
+<div class="breadcrumb">Electrical &amp; Electronics <span>›</span> Battery Management Systems <span>›</span> Experiments</div>
+<div class="shell">
+<nav class="sidebar" id="sidebar" aria-label="Experiment sections">
+<a class="active" data-section="aim">Aim</a><a data-section="theory">Theory</a><a data-section="pretest">Pretest</a><a data-section="procedure">Procedure</a><a data-section="simulation">Simulation</a><a data-section="posttest">Posttest</a><a data-section="references">References</a><a data-section="feedback">Feedback</a>
+</nav>
 <main>
-<div class="grid">
-<section class="card"><div class="row"><h2>State of Charge</h2><span class="pill">Coulomb counting</span></div><div class="metric" id="soc">75.0%</div><div class="bar"><div class="fill" id="socbar"></div></div><div class="sub">Estimated remaining charge relative to usable capacity</div>
-<label>Initial SoC (%)</label><input id="initial" type="number" min="0" max="100" value="75">
-<label>Current (A), positive = discharge</label><input id="current" type="number" step="0.1" value="2">
-<label>Elapsed time (minutes)</label><input id="minutes" type="number" min="0" value="30">
-<label>Usable pack capacity (Ah)</label><input id="capacity" type="number" min="0.1" step="0.1" value="20">
-<button onclick="estimateSoc()">Estimate SoC</button><button class="secondary" onclick="resetSoc()">Reset</button></section>
-<section class="card"><div class="row"><h2>State of Health</h2><span class="pill">Capacity method</span></div><div class="metric" id="soh">92.0%</div><div class="bar"><div class="fill" id="sohbar"></div></div><div class="sub">Measured full-charge capacity / rated capacity × 100</div>
-<label>Rated capacity (Ah)</label><input id="rated" type="number" min="0.1" step="0.1" value="20">
-<label>Measured discharge capacity (Ah)</label><input id="measured" type="number" min="0" step="0.1" value="18.4">
-<button onclick="estimateSoh()">Estimate SoH</button><button class="secondary" onclick="document.getElementById('measured').value=20;document.getElementById('rated').value=20;estimateSoh()">New-battery example</button></section>
-<section class="card"><h2>Pack configuration</h2><label>Cells in series (Ns)</label><input id="ns" type="number" min="1" value="4">
-<label>Parallel strings (Np)</label><input id="np" type="number" min="1" value="5">
-<label>Nominal cell voltage (V)</label><input id="cellv" type="number" step="0.01" value="3.6">
-<label>Cell capacity (Ah)</label><input id="cellcap" type="number" step="0.1" value="4">
-<div class="note" id="pack">Pack: 14.4 V nominal, 20 Ah, 288 Wh</div><button onclick="packCalc()">Calculate pack rating</button></section>
+<section class="section active" id="aim">
+<h1 class="page-title">State of Charge (SoC) and State of Health (SoH) Estimation of Li-ion Battery Packs</h1>
+<p class="lead">To study and estimate the State of Charge (SoC) and State of Health (SoH) of a lithium-ion battery pack using simplified software models, and to observe the effect of current, capacity and elapsed time through an interactive virtual laboratory.</p>
+<h2>Objectives</h2>
+<ol><li>Understand the meaning and practical importance of SoC and SoH in lithium-ion battery systems.</li><li>Implement a basic Coulomb-counting model for SoC estimation.</li><li>Implement a capacity-ratio method for SoH estimation.</li><li>Explore a browser-based representation of a model battery pack.</li><li>Observe adjustable inputs, telemetry values and the SoC trend during simulated charging and discharging.</li></ol>
+<h2>About the virtual experiment</h2>
+<p>The virtual pack is labelled as a <b>4S3P illustrative NMC pack</b>, with a nominal voltage of <b>14.8 V</b> and rated capacity of <b>9 Ah</b>. The default model starts at 82% SoC, uses 2 A discharge current and 8.64 Ah measured capacity.</p>
+</section>
+
+<section class="section" id="theory">
+<h1 class="page-title">Theory</h1>
+<h2>1. State of Charge (SoC)</h2>
+<p>State of Charge represents the estimated amount of charge remaining in a battery relative to its available capacity. It is normally expressed as a percentage. A higher SoC means more estimated charge remains.</p>
+<p>In this project, SoC is updated using <b>Coulomb counting</b>. The method estimates the change in charge by integrating current over time.</p>
+<div class="formula">SoC(t) = SoC₀ − [ I × Δt / (Q × 3600) ] × 100</div>
+<table><tr><th>Symbol</th><th>Meaning</th></tr><tr><td>SoC(t)</td><td>Updated state of charge, in percent</td></tr><tr><td>SoC₀</td><td>Starting state of charge, in percent</td></tr><tr><td>I</td><td>Current in amperes (A)</td></tr><tr><td>Δt</td><td>Elapsed time in seconds</td></tr><tr><td>Q</td><td>Capacity used by the model, in ampere-hours (Ah)</td></tr><tr><td>3600</td><td>Number of seconds in one hour</td></tr></table>
+<p><b>Sign convention:</b> positive current represents discharge, so SoC decreases. Negative current represents charging, so SoC increases. The calculated value is limited to the range 0% to 100%.</p>
+<h2>2. State of Health (SoH)</h2>
+<p>State of Health indicates the battery's condition relative to a reference or new condition. In this project, SoH is represented using the ratio of measured capacity to rated capacity.</p>
+<div class="formula">SoH = (Q<sub>measured</sub> / Q<sub>rated</sub>) × 100</div>
+<p>The rated capacity is fixed at 9 Ah. For a measured capacity of 8.64 Ah:</p>
+<div class="formula">SoH = (8.64 / 9) × 100 = 96%</div>
+<h2>3. Example calculation</h2>
+<p>For an initial SoC of 82%, a constant discharge current of 2 A and model capacity of 8.64 Ah, the idealized time to reach 0% is:</p>
+<div class="formula">t = (0.82 × 8.64 Ah / 2 A) × 60 = 212.544 minutes ≈ 213 minutes</div>
+<div class="callout">The model assumes constant current and fixed capacity. It does not include coulombic efficiency, sensor offset, self-discharge, dynamic capacity effects or detailed electrochemical behaviour.</div>
+<h2>4. Battery pack configuration</h2>
+<p>The 4S3P label means four cell groups in series and three parallel paths in the illustrative pack arrangement. Series connections increase voltage, while parallel connections increase available capacity and current capability. The 3D arrangement is a visual aid; it does not implement electrical interconnections between individual cell objects.</p>
+</section>
+
+<section class="section" id="pretest">
+<h1 class="page-title">Pretest</h1><p>Answer the following questions before starting the experiment. Select one option for each question and submit your responses.</p>
+<form id="preQuiz">
+<div class="quiz-q"><p>1. What does State of Charge (SoC) represent?</p>
+<label><input type="radio" name="p1" value="a"> Battery temperature</label>
+<label><input type="radio" name="p1" value="b"> Estimated charge remaining in the battery</label>
+<label><input type="radio" name="p1" value="c"> Battery weight</label>
+<label><input type="radio" name="p1" value="d"> Battery age</label>
 </div>
-<div class="grid" style="margin-top:16px">
-<section class="card"><h2>SoC discharge trace</h2><canvas id="chart" width="800" height="260"></canvas><div class="sub">The trace updates after each SoC calculation.</div></section>
-<section class="card"><h2>Estimator notes</h2><p><b>SoC:</b> SoC(t) = SoC(0) − 100 × ∫I dt / (3600 × Cusable). Positive current represents discharge.</p><p><b>SoH:</b> SoH = Cmeasured / Crated × 100.</p><p><b>Pack:</b> Vpack = Ns × Vcell; Cpack = Np × Ccell; E ≈ Vpack × Cpack.</p><div class="note">Educational model. It does not replace a battery management system, calibrated sensors, cell balancing, thermal protection, or laboratory capacity testing.</div></section>
+<div class="quiz-q"><p>2. Which method is used for SoC estimation in this project?</p>
+<label><input type="radio" name="p2" value="a"> Coulomb counting</label>
+<label><input type="radio" name="p2" value="b"> Fourier transform</label>
+<label><input type="radio" name="p2" value="c"> Image processing</label>
+<label><input type="radio" name="p2" value="d"> Neural style transfer</label>
 </div>
-</main><footer>Academic project demonstrator | Ayush Srivastava | Roll No. 2507340130022</footer>
-<script src="lib/three.min.js"></script>
-<script src="js/battery-vr.js"></script>
+<div class="quiz-q"><p>3. What does positive current indicate in this simulator?</p>
+<label><input type="radio" name="p3" value="a"> Charging</label>
+<label><input type="radio" name="p3" value="b"> Discharging</label>
+<label><input type="radio" name="p3" value="c"> No current flow</label>
+<label><input type="radio" name="p3" value="d"> Battery disconnection</label>
+</div>
+<div class="quiz-q"><p>4. What is the rated capacity used in the model?</p>
+<label><input type="radio" name="p4" value="a"> 4.5 Ah</label>
+<label><input type="radio" name="p4" value="b"> 8.64 Ah</label>
+<label><input type="radio" name="p4" value="c"> 9 Ah</label>
+<label><input type="radio" name="p4" value="d"> 14.8 Ah</label>
+</div>
+<div class="quiz-q"><p>5. What does State of Health (SoH) indicate?</p>
+<label><input type="radio" name="p5" value="a"> Remaining charge at this instant</label>
+<label><input type="radio" name="p5" value="b"> Battery condition relative to a reference or new condition</label>
+<label><input type="radio" name="p5" value="c"> Instantaneous pack voltage</label>
+<label><input type="radio" name="p5" value="d"> Ambient temperature</label>
+</div>
+<div class="quiz-q"><p>6. Which unit is used for battery capacity in the project?</p>
+<label><input type="radio" name="p6" value="a"> Volts (V)</label>
+<label><input type="radio" name="p6" value="b"> Amperes (A)</label>
+<label><input type="radio" name="p6" value="c"> Ampere-hours (Ah)</label>
+<label><input type="radio" name="p6" value="d"> Seconds (s)</label>
+</div>
+<div class="quiz-q"><p>7. In the SoC equation, what does the symbol I represent?</p>
+<label><input type="radio" name="p7" value="a"> Current in amperes</label>
+<label><input type="radio" name="p7" value="b"> Capacity in ampere-hours</label>
+<label><input type="radio" name="p7" value="c"> Elapsed time in seconds</label>
+<label><input type="radio" name="p7" value="d"> Voltage in volts</label>
+</div>
+<div class="quiz-q"><p>8. What does the 4S3P label describe?</p>
+<label><input type="radio" name="p8" value="a"> Four sensors and three processors</label>
+<label><input type="radio" name="p8" value="b"> Four series groups and three parallel paths</label>
+<label><input type="radio" name="p8" value="c"> Four software screens and three tests</label>
+<label><input type="radio" name="p8" value="d"> Four volts and three amperes</label>
+</div>
+<div class="quiz-q"><p>9. What is the default starting SoC of the virtual pack?</p>
+<label><input type="radio" name="p9" value="a"> 50%</label>
+<label><input type="radio" name="p9" value="b"> 72%</label>
+<label><input type="radio" name="p9" value="c"> 82%</label>
+<label><input type="radio" name="p9" value="d"> 96%</label>
+</div>
+<div class="quiz-q"><p>10. Which statement best describes this virtual laboratory?</p>
+<label><input type="radio" name="p10" value="a"> It tests real cells using physical sensors</label>
+<label><input type="radio" name="p10" value="b"> It is a software simulation with illustrative estimates</label>
+<label><input type="radio" name="p10" value="c"> It certifies battery safety</label>
+<label><input type="radio" name="p10" value="d"> It directly controls a charger</label>
+</div>
+<button type="submit">Submit Pretest</button></form><div class="result" id="preResult" aria-live="polite"></div>
+</section>
+
+<section class="section" id="procedure">
+<h1 class="page-title">Procedure</h1>
+<ol><li>Open the Simulation section in a modern browser. An internet connection is required to load the 3D library.</li><li>Observe the 3D battery pack and note the initial telemetry values.</li><li>Set the initial SoC using the SoC slider.</li><li>Set the current value. Positive current indicates discharge; negative current indicates charging.</li><li>Set the measured capacity and observe the corresponding SoH estimate.</li><li>Press <b>+1 min</b> to advance by one simulated minute, or press <b>Run</b> to advance continuously.</li><li>Observe the SoC value, estimated telemetry and SoC history chart.</li><li>Change the current direction and repeat to compare charging and discharging behaviour.</li><li>Press <b>Reset</b> to restore the default values and begin a new run.</li></ol>
+<h2>Controls</h2>
+<table><tr><th>Control</th><th>Purpose</th></tr><tr><td>Initial / set SoC</td><td>Sets the current SoC value used as the starting/current state.</td></tr><tr><td>Current</td><td>Sets current in amperes; positive = discharge, negative = charge.</td></tr><tr><td>Measured capacity</td><td>Changes the capacity used in both SoC calculation and SoH estimation.</td></tr><tr><td>Simulation speed</td><td>Controls the speed of simulated one-minute steps while Run is active.</td></tr><tr><td>Run / Pause</td><td>Starts or pauses continuous simulation.</td></tr><tr><td>+1 min</td><td>Advances the model by one simulated minute.</td></tr><tr><td>Reset</td><td>Restores default values and clears chart history.</td></tr></table>
+</section>
+
+<section class="section" id="simulation">
+<h1 class="page-title">Simulation</h1>
+<p>Operate the 3D laboratory bench directly—toggle switches, press step/reset buttons, or click terminals and cells—while fine-tuning continuous parameters and monitoring real-time readings.</p>
+<div class="simgrid">
+<div class="sim-card">
+<h3>Interactive 3D 4S3P Laboratory Apparatus</h3>
+<div class="scene-wrap">
+  <div id="hoverTip" class="hover-tip" aria-live="polite"></div>
+  <canvas id="batteryScene"></canvas>
+</div>
+<div class="bench-legend">
+  <span class="bench-tag">3D Run/Pause Toggle</span>
+  <span class="bench-tag">3D +1 Min Button</span>
+  <span class="bench-tag">3D Charge/Discharge Switch</span>
+  <span class="bench-tag">3D Reset Button</span>
+  <span class="bench-tag">Clickable Pack Terminals &amp; Cells</span>
+</div>
+<div class="scene-toolbar">
+  <p class="scene-note">Click 3D controls, terminals, or cells to actuate; drag to orbit, scroll to zoom, or use W/A/S/D.</p>
+  <button type="button" class="secondary vr-btn" id="vrBtn" hidden>Enter VR</button>
+</div>
+<h3 style="margin-top:20px">SoC history · trend</h3><canvas id="socChart" width="700" height="190"></canvas>
+</div>
+<div class="sim-card">
+<h3>Parameters &amp; Telemetry</h3>
+<p id="simStatus" aria-live="polite" style="font-size:13px;color:#315f79;background:#f4f8fa;padding:8px 10px;border-radius:4px;margin:0 0 12px;font-weight:600">READY · Use 3D bench controls or adjust parameters</p>
+<div class="metrics">
+<div class="metric"><small>State of Charge · SoC</small><strong id="socValue">82.0%</strong><div class="bar"><span id="socBar"></span></div></div>
+<div class="metric"><small>State of Health · SoH</small><strong id="sohValue">96.0%</strong><div class="bar"><span id="sohBar"></span></div></div>
+<div class="metric"><small>Estimated pack voltage</small><strong id="voltageValue">15.40 V</strong></div>
+<div class="metric"><small>Pack current</small><strong id="currentValue">2.0 A</strong></div>
+<div class="metric"><small>Estimated temperature</small><strong id="tempValue">27.0 °C</strong></div>
+<div class="metric"><small>Elapsed time</small><strong id="elapsedValue">0 min</strong></div></div>
+<div class="control"><label>Initial / set SoC <output id="socOut">82%</output></label><input id="socSlider" type="range" min="0" max="100" value="82" step="1"></div>
+<div class="control"><label>Current <output id="ampsOut">2.0 A</output></label><input id="ampsSlider" type="range" min="-5" max="5" value="2" step=".1"></div>
+<div class="control"><label>Measured capacity <output id="capOut">8.64 Ah</output></label><input id="capSlider" type="range" min="4.5" max="9" value="8.64" step=".01"></div>
+<div class="control"><label>Simulation speed <output id="speedOut">30 min/s</output></label><input id="speedSlider" type="range" min="1" max="120" value="30" step="1"></div>
+<h3>Estimation models</h3><div class="formula" style="font-size:16px">SoC(t) = SoC₀ − [I × Δt / (Q × 3600)] × 100</div><div class="formula" style="font-size:16px">SoH = (Q<sub>measured</sub> / Q<sub>rated</sub>) × 100</div>
+<p style="font-size:13px;color:#6d7d88">Positive current = discharge. Negative current = charging. Voltage and temperature are illustrative estimates.</p>
+</div></div>
+</section>
+
+<section class="section" id="posttest">
+<h1 class="page-title">Posttest</h1><p>Test your understanding after completing the virtual experiment.</p>
+<form id="postQuiz">
+<div class="quiz-q"><p>1. If current is positive, what happens to SoC in this model?</p>
+<label><input type="radio" name="q1" value="a"> It decreases</label>
+<label><input type="radio" name="q1" value="b"> It increases</label>
+<label><input type="radio" name="q1" value="c"> It is always constant</label>
+<label><input type="radio" name="q1" value="d"> It becomes equal to SoH</label>
+</div>
+<div class="quiz-q"><p>2. What is the SoH for 8.64 Ah measured capacity and 9 Ah rated capacity?</p>
+<label><input type="radio" name="q2" value="a"> 86%</label>
+<label><input type="radio" name="q2" value="b"> 96%</label>
+<label><input type="radio" name="q2" value="c"> 100%</label>
+<label><input type="radio" name="q2" value="d"> 104%</label>
+</div>
+<div class="quiz-q"><p>3. What does the factor 3600 convert in the SoC equation?</p>
+<label><input type="radio" name="q3" value="a"> Minutes to hours</label>
+<label><input type="radio" name="q3" value="b"> Amperes to volts</label>
+<label><input type="radio" name="q3" value="c"> Hours to seconds</label>
+<label><input type="radio" name="q3" value="d"> Volts to watts</label>
+</div>
+<div class="quiz-q"><p>4. Which statement about displayed voltage and temperature is correct?</p>
+<label><input type="radio" name="q4" value="a"> They are direct sensor readings</label>
+<label><input type="radio" name="q4" value="b"> They are illustrative software estimates</label>
+<label><input type="radio" name="q4" value="c"> They certify battery safety</label>
+<label><input type="radio" name="q4" value="d"> They are measured from connected cells</label>
+</div>
+<div class="quiz-q"><p>5. What happens to displayed SoH when measured capacity decreases?</p>
+<label><input type="radio" name="q5" value="a"> It decreases</label>
+<label><input type="radio" name="q5" value="b"> It increases</label>
+<label><input type="radio" name="q5" value="c"> It never changes</label>
+<label><input type="radio" name="q5" value="d"> It becomes the rated capacity</label>
+</div>
+<div class="quiz-q"><p>6. What happens to SoC when the simulator uses negative current?</p>
+<label><input type="radio" name="q6" value="a"> It decreases</label>
+<label><input type="radio" name="q6" value="b"> It increases</label>
+<label><input type="radio" name="q6" value="c"> It is forced to 0%</label>
+<label><input type="radio" name="q6" value="d"> It cannot be calculated</label>
+</div>
+<div class="quiz-q"><p>7. Why is SoC limited to the range 0% to 100%?</p>
+<label><input type="radio" name="q7" value="a"> To keep the estimate within its meaningful percentage range</label>
+<label><input type="radio" name="q7" value="b"> To convert Ah into volts</label>
+<label><input type="radio" name="q7" value="c"> To represent the number of cells</label>
+<label><input type="radio" name="q7" value="d"> To calculate temperature</label>
+</div>
+<div class="quiz-q"><p>8. In the capacity-ratio method, what is kept fixed in this project?</p>
+<label><input type="radio" name="q8" value="a"> Measured capacity</label>
+<label><input type="radio" name="q8" value="b"> Rated capacity of 9 Ah</label>
+<label><input type="radio" name="q8" value="c"> Elapsed time</label>
+<label><input type="radio" name="q8" value="d"> Pack temperature</label>
+</div>
+<div class="quiz-q"><p>9. What is the purpose of the +1 min control?</p>
+<label><input type="radio" name="q9" value="a"> Increase rated capacity by 1 Ah</label>
+<label><input type="radio" name="q9" value="b"> Advance the simulation by one minute</label>
+<label><input type="radio" name="q9" value="c"> Increase SoC by one percentage point</label>
+<label><input type="radio" name="q9" value="d"> Reset all model values</label>
+</div>
+<div class="quiz-q"><p>10. What is one limitation of the simplified model?</p>
+<label><input type="radio" name="q10" value="a"> It includes detailed electrochemical behaviour</label>
+<label><input type="radio" name="q10" value="b"> It uses physical cell sensors</label>
+<label><input type="radio" name="q10" value="c"> It omits effects such as sensor offset and self-discharge</label>
+<label><input type="radio" name="q10" value="d"> It directly balances individual cells</label>
+</div>
+<button type="submit">Submit Posttest</button></form><div class="result" id="postResult" aria-live="polite"></div>
+</section>
+
+<section class="section" id="references">
+<h1 class="page-title">References</h1><ol class="references">
+<li>Gregory L. Plett, <i>Battery Management Systems, Volume I: Battery Modeling</i>, Artech House, 2015.</li>
+<li>Gregory L. Plett, <i>Battery Management Systems, Volume II: Equivalent-Circuit Methods</i>, Artech House, 2015.</li>
+<li>M. A. Hannan et al., “A review of lithium-ion battery state of charge estimation and management system in electric vehicle applications,” <i>Renewable and Sustainable Energy Reviews</i>.</li>
+<li>MathWorks, “Coulomb Counting,” Simulink / Battery Management System documentation. <a href="https://www.mathworks.com/help/" target="_blank" rel="noopener">https://www.mathworks.com/help/</a></li>
+<li>Three.js, “Three.js Documentation.” <a href="https://threejs.org/docs/" target="_blank" rel="noopener">https://threejs.org/docs/</a></li>
+<li>MDN Web Docs, “WebXR Device API.” <a href="https://developer.mozilla.org/en-US/docs/Web/API/WebXR_Device_API" target="_blank" rel="noopener">WebXR Device API</a></li>
+<li>MDN Web Docs, “Canvas API.” <a href="https://developer.mozilla.org/en-US/docs/Web/API/Canvas_API" target="_blank" rel="noopener">Canvas API</a></li>
+<li>W3C, “HTML Living Standard.” <a href="https://html.spec.whatwg.org/" target="_blank" rel="noopener">HTML Living Standard</a></li>
+<li>Ayush Srivastava, “Li-ion Battery SoC &amp; SoH Virtual Lab,” project source file, <i>index.html</i>.</li>
+</ol>
+<p class="callout">The simulator-specific parameter values and interface descriptions are based on the supplied project report. The external references provide background on battery management and web technologies.</p>
+</section>
+
+<section class="section" id="feedback">
+<h1 class="page-title">Feedback</h1><p>Your feedback can help improve this virtual laboratory. Share your experience with the content, procedure and simulation.</p>
+<form class="feedback" id="feedbackForm"><label for="studentName">Name (optional)</label><input id="studentName" placeholder="Enter your name"><label for="rating">How useful was this experiment?</label><select id="rating" style="width:100%;padding:11px;border:1px solid #ccd8de;border-radius:4px;margin:6px 0 14px"><option value="">Select a rating</option><option>Very useful</option><option>Useful</option><option>Average</option><option>Needs improvement</option></select><label for="comments">Comments / suggestions</label><textarea id="comments" placeholder="Write your feedback here..."></textarea><button type="submit">Submit Feedback</button></form><div class="result" id="feedbackResult" style="display:none">Thank you. Your feedback has been recorded in this page session. This static website does not send responses to a server.</div>
+</section>
+<div class="footer">Virtual Labs · Educational simulation · Li-ion Battery SoC and SoH Estimation</div>
+</main></div>
 <script>
-let trace=[75];
-function clamp(x,a,b){return Math.max(a,Math.min(b,x))}
-function estimateSoc(){
- let s=Number(document.getElementById('initial').value),i=Number(document.getElementById('current').value),
- m=Number(document.getElementById('minutes').value),c=Number(document.getElementById('capacity').value);
- if(![s,i,m,c].every(Number.isFinite)||c<=0||m<0){alert('Enter valid values. Capacity must be greater than zero.');return}
- let result=clamp(s-(i*(m/60)/c)*100,0,100);
- document.getElementById('soc').textContent=result.toFixed(1)+'%';
- document.getElementById('socbar').style.width=result+'%';
- trace.push(result);if(trace.length>30)trace.shift();draw();syncVR();
+const links=[...document.querySelectorAll('.sidebar a')],sections=[...document.querySelectorAll('.section')];
+function showSection(id){
+  sections.forEach(s=>s.classList.toggle('active',s.id===id));
+  links.forEach(a=>a.classList.toggle('active',a.dataset.section===id));
+  const activeLink=links.find(a=>a.dataset.section===id);
+  const bc=document.querySelector('.breadcrumb');
+  if(bc&&activeLink)bc.innerHTML='Electrical &amp; Electronics <span>›</span> Battery Management Systems <span>›</span> '+activeLink.textContent;
+  const sb=document.getElementById('sidebar');
+  if(sb)sb.classList.remove('open');
+  if(id==='simulation'&&typeof window.resizeScene==='function')setTimeout(()=>window.resizeScene(),60);
+  window.scrollTo({top:0,behavior:'smooth'});
 }
-function resetSoc(){document.getElementById('initial').value=75;document.getElementById('current').value=2;document.getElementById('minutes').value=30;document.getElementById('capacity').value=20;trace=[75];estimateSoc()}
-function estimateSoh(){
- let r=Number(document.getElementById('rated').value),m=Number(document.getElementById('measured').value);
- if(!Number.isFinite(r)||!Number.isFinite(m)||r<=0||m<0){alert('Enter valid positive capacity values.');return}
- let x=m/r*100;document.getElementById('soh').textContent=x.toFixed(1)+'%';document.getElementById('sohbar').style.width=clamp(x,0,100)+'%';syncVR();
+links.forEach(a=>a.addEventListener('click',e=>{e.preventDefault();showSection(a.dataset.section)}));
+const menuBtn=document.getElementById('menuBtn');
+if(menuBtn)menuBtn.addEventListener('click',()=>{const sb=document.getElementById('sidebar');if(sb)sb.classList.toggle('open')});
+const quizData = {
+preQuiz: [
+{answer:'b', explanation:"SoC is the estimated amount of charge remaining relative to the battery's available capacity, expressed as a percentage."},
+{answer:'a', explanation:'The project uses Coulomb counting, which estimates charge change by integrating current over time.'},
+{answer:'b', explanation:'Positive current represents discharge in this simulator, so SoC decreases.'},
+{answer:'c', explanation:'The model rated capacity is fixed at 9 Ah. The 8.64 Ah value is the default measured capacity.'},
+{answer:'b', explanation:'SoH describes battery condition relative to a reference condition. Here it is estimated using measured capacity divided by rated capacity.'},
+{answer:'c', explanation:'Battery capacity is expressed in ampere-hours (Ah).'},
+{answer:'a', explanation:'I represents current, measured in amperes (A).'},
+{answer:'b', explanation:'4S3P means four cell groups in series and three parallel paths.'},
+{answer:'c', explanation:'The virtual pack starts at 82% SoC by default.'},
+{answer:'b', explanation:'This is an educational software simulation. It has no physical cells or sensors; voltage and temperature are illustrative estimates.'}
+],
+postQuiz: [
+{answer:'a', explanation:'Positive current represents discharge. The Coulomb-counting equation subtracts charge, so SoC decreases.'},
+{answer:'b', explanation:'SoH = (8.64 / 9) × 100 = 96%.'},
+{answer:'c', explanation:'Capacity is in ampere-hours while elapsed time is in seconds. One hour contains 3600 seconds.'},
+{answer:'b', explanation:'The displayed voltage and temperature are illustrative software estimates, not readings from real sensors.'},
+{answer:'a', explanation:'SoH is proportional to measured capacity. With rated capacity fixed, lower measured capacity means lower SoH.'},
+{answer:'b', explanation:'Negative current represents charging in this model, so SoC increases.'},
+{answer:'a', explanation:'The model clamps SoC between 0% and 100%, keeping it within its defined percentage range.'},
+{answer:'b', explanation:'The rated capacity is fixed at 9 Ah. Measured capacity is the value used to estimate SoH.'},
+{answer:'b', explanation:'The +1 min control advances the model by one simulated minute and updates the displayed values.'},
+{answer:'c', explanation:'The simplified model omits effects such as coulombic efficiency, sensor offset, self-discharge, dynamic capacity effects and detailed electrochemical behaviour.'}
+]
+};
+function quiz(formId, resultId) {
+  const form = document.getElementById(formId);
+  if (!form) return;
+  form.addEventListener('submit', e => {
+    e.preventDefault();
+    const data = new FormData(form);
+    const items = quizData[formId];
+    const prefix = formId === 'preQuiz' ? 'p' : 'q';
+    let score = 0;
+
+    items.forEach((item, i) => {
+      const name = prefix + (i + 1);
+      const selected = data.get(name);
+      const inputs = [...form.querySelectorAll('input[name="' + name + '"]')];
+      const questionBlock = inputs[0]?.closest('.quiz-q');
+      if (!questionBlock) return;
+
+      inputs.forEach(inp => {
+        const lbl = inp.closest('label');
+        if (lbl) lbl.classList.remove('opt-correct', 'opt-wrong');
+      });
+      questionBlock.querySelectorAll('.exp-toggle, .exp-panel').forEach(el => el.remove());
+
+      if (!selected) return;
+
+      const isCorrect = selected === item.answer;
+      if (isCorrect) score++;
+
+      inputs.forEach(inp => {
+        const lbl = inp.closest('label');
+        if (!lbl) return;
+        if (inp.value === item.answer) {
+          lbl.classList.add('opt-correct');
+        } else if (inp.value === selected && !isCorrect) {
+          lbl.classList.add('opt-wrong');
+        }
+      });
+
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'exp-toggle';
+      btn.textContent = 'View Explanation';
+      btn.setAttribute('aria-expanded', 'false');
+
+      const panel = document.createElement('div');
+      panel.className = 'exp-panel';
+      panel.textContent = item.explanation;
+
+      btn.addEventListener('click', () => {
+        const isOpen = panel.classList.toggle('open');
+        btn.setAttribute('aria-expanded', String(isOpen));
+        btn.textContent = isOpen ? 'Hide Explanation' : 'View Explanation';
+      });
+
+      questionBlock.appendChild(btn);
+      questionBlock.appendChild(panel);
+    });
+
+    const el = document.getElementById(resultId);
+    if (el) {
+      el.style.display = 'block';
+      el.innerHTML =
+        '<b>Your score: ' +
+        score +
+        ' / ' +
+        items.length +
+        '</b><br>' +
+        (score === items.length
+          ? 'Excellent work!'
+          : 'Review your highlighted options or select "View Explanation" on attempted questions.');
+      el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+  });
 }
-function packCalc(){
- let ns=Number(document.getElementById('ns').value),np=Number(document.getElementById('np').value),v=Number(document.getElementById('cellv').value),c=Number(document.getElementById('cellcap').value);
- if(![ns,np,v,c].every(Number.isFinite)||ns<1||np<1||v<=0||c<=0){alert('Enter valid pack parameters.');return}
- let V=ns*v,C=np*c;document.getElementById('pack').textContent=`Pack: ${V.toFixed(2)} V nominal, ${C.toFixed(2)} Ah, ${(V*C).toFixed(1)} Wh`;syncVR();
-}
-function draw(){
- let cv=document.getElementById('chart'),ctx=cv.getContext('2d'),w=cv.width,h=cv.height;ctx.clearRect(0,0,w,h);
- ctx.strokeStyle='#40536c';ctx.lineWidth=1;for(let k=0;k<=4;k++){let y=20+k*(h-40)/4;ctx.beginPath();ctx.moveTo(42,y);ctx.lineTo(w-15,y);ctx.stroke()}
- ctx.fillStyle='#9db0c9';ctx.font='15px sans-serif';ctx.fillText('100%',4,27);ctx.fillText('0%',12,h-14);
- ctx.strokeStyle='#55d6be';ctx.lineWidth=3;ctx.beginPath();trace.forEach((v,i)=>{let x=45+i*(w-65)/Math.max(1,trace.length-1),y=20+(100-v)*(h-40)/100;i?ctx.lineTo(x,y):ctx.moveTo(x,y)});ctx.stroke();
+quiz('preQuiz','preResult');quiz('postQuiz','postResult');
+const fbForm=document.getElementById('feedbackForm');
+if(fbForm)fbForm.addEventListener('submit',e=>{e.preventDefault();const r=document.getElementById('feedbackResult');if(r)r.style.display='block';e.target.reset()});
+</script>
+<script type="module">
+const simEl = id => document.getElementById(id);
+const RATED_CAPACITY = 9;
+const DEFAULT_STATE = Object.freeze({ soc: 82, amps: 2, capacity: 8.64, elapsed: 0, temp: 27, speed: 30 });
+
+let soc = DEFAULT_STATE.soc;
+let amps = DEFAULT_STATE.amps;
+let capacity = DEFAULT_STATE.capacity;
+let elapsed = DEFAULT_STATE.elapsed;
+let temp = DEFAULT_STATE.temp;
+let running = false;
+let history = [soc];
+let accumulator = 0;
+let lastFrame = performance.now();
+
+const socSlider = simEl('socSlider');
+const ampsSlider = simEl('ampsSlider');
+const capSlider = simEl('capSlider');
+const speedSlider = simEl('speedSlider');
+const statusEl = simEl('simStatus');
+const hoverTip = simEl('hoverTip');
+const vrBtn = simEl('vrBtn');
+
+function calcSoH() {
+  return Math.min(100, (capacity / RATED_CAPACITY) * 100);
 }
 
-/* ---- bridge to the 3D / VR scene ---- */
-const $=id=>document.getElementById(id);
-function syncVR(){
- if(!window.BatteryVR)return;
- BatteryVR.set({soc:parseFloat($('soc').textContent),soh:parseFloat($('soh').textContent),ns:+$('ns').value,np:+$('np').value,
-  cellV:+$('cellv').value,cellAh:+$('cellcap').value,current:+$('current').value,capacity:+$('capacity').value,
-  rated:+$('rated').value,measured:+$('measured').value,trace:trace});
+function calcVoltage(s) {
+  const pts = [[0, 12], [10, 13.0], [20, 13.35], [50, 14.2], [80, 15.2], [100, 16.8]];
+  for (let i = 1; i < pts.length; i++) {
+    if (s <= pts[i][0]) {
+      const [x0, y0] = pts[i - 1];
+      const [x1, y1] = pts[i];
+      const t = (s - x0) / (x1 - x0);
+      return y0 + t * (y1 - y0);
+    }
+  }
+  return 16.8;
 }
-let lastTrace=0;
-if(window.BatteryVR){
- BatteryVR.onSim=function(soc,done){
-  $('soc').textContent=soc.toFixed(1)+'%';$('socbar').style.width=soc+'%';
-  const n=performance.now();if(done||n-lastTrace>400){lastTrace=n;trace.push(soc);if(trace.length>30)trace.shift();draw();BatteryVR.state.trace=trace}
- };
- BatteryVR.onReset=resetSoc;
+
+let cells = [];
+let ringMesh = null;
+let interactiveMeshes = [];
+let hoveredObject = null;
+let runLeverMesh = null;
+let runLedMat = null;
+let modeLeverMesh = null;
+let modeLedMat = null;
+let stepCapMesh = null;
+let resetCapMesh = null;
+let stepPressTimer = 0;
+let resetPressTimer = 0;
+
+function sync3DApparatusVisuals() {
+  const lowSoc = soc < 20;
+  cells.forEach(({ wrap }, idx) => {
+    const isHovered = hoveredObject && hoveredObject.userData.cellIndex === idx;
+    wrap.material.color.setHex(lowSoc ? 0xe58b39 : 0x13b8c9);
+    wrap.material.emissive.setHex(isHovered ? 0x38bdf8 : (lowSoc ? 0x6b2400 : 0x064c59));
+  });
+
+  if (runLeverMesh) {
+    runLeverMesh.rotation.z = running ? 0.36 : -0.36;
+  }
+  if (runLedMat) {
+    runLedMat.color.setHex(running ? 0x34d399 : 0x64748b);
+    runLedMat.emissive.setHex(running ? 0x10b981 : 0x000000);
+  }
+
+  const isCharging = amps < 0;
+  if (modeLeverMesh) {
+    modeLeverMesh.rotation.z = isCharging ? -0.36 : 0.36;
+  }
+  if (modeLedMat) {
+    modeLedMat.color.setHex(isCharging ? 0x38bdf8 : 0xf59e0b);
+    modeLedMat.emissive.setHex(isCharging ? 0x0284c7 : 0xd97706);
+  }
 }
-['current','capacity','ns','np','cellv','cellcap','rated','measured'].forEach(id=>$(id).addEventListener('input',syncVR));
-estimateSoc();estimateSoh();packCalc();
-</script></body></html>
+
+function drawChart() {
+  const c = simEl('socChart');
+  if (!c) return;
+  const ctx = c.getContext('2d');
+  const w = c.width;
+  const h = c.height;
+  ctx.clearRect(0, 0, w, h);
+  ctx.strokeStyle = '#dfe8ed';
+  ctx.lineWidth = 1;
+  for (let i = 0; i < 5; i++) {
+    const y = 12 + (i * (h - 28)) / 4;
+    ctx.beginPath();
+    ctx.moveTo(38, y);
+    ctx.lineTo(w - 10, y);
+    ctx.stroke();
+  }
+  ctx.fillStyle = '#637987';
+  ctx.font = '12px Arial';
+  ctx.fillText('100%', 4, 17);
+  ctx.fillText('0%', 12, h - 12);
+  if (!history.length) return;
+  ctx.strokeStyle = '#438eae';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  history.forEach((v, i) => {
+    const x = 38 + (i * (w - 52)) / Math.max(1, history.length - 1);
+    const y = 10 + ((100 - v) * (h - 28)) / 100;
+    if (i === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  });
+  ctx.stroke();
+
+  const lastX = 38 + ((history.length - 1) * (w - 52)) / Math.max(1, history.length - 1);
+  const lastY = 10 + ((100 - soc) * (h - 28)) / 100;
+  ctx.fillStyle = soc < 20 ? '#d97724' : '#4b9b71';
+  ctx.beginPath();
+  ctx.arc(lastX, lastY, 4.5, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+function updateTelemetry() {
+  const health = calcSoH();
+  const packV = calcVoltage(soc);
+  simEl('socValue').textContent = soc.toFixed(1) + '%';
+  simEl('sohValue').textContent = health.toFixed(1) + '%';
+  simEl('voltageValue').textContent = packV.toFixed(2) + ' V';
+  simEl('currentValue').textContent = amps.toFixed(1) + ' A';
+  simEl('tempValue').textContent = temp.toFixed(1) + ' °C';
+  simEl('elapsedValue').textContent = elapsed.toFixed(0) + ' min';
+  simEl('socBar').style.width = soc + '%';
+  simEl('sohBar').style.width = health + '%';
+  simEl('socOut').textContent = soc.toFixed(0) + '%';
+  simEl('ampsOut').textContent = amps.toFixed(1) + ' A';
+  simEl('capOut').textContent = capacity.toFixed(2) + ' Ah';
+  simEl('speedOut').textContent = speedSlider.value + ' min/s';
+  socSlider.value = soc;
+  ampsSlider.value = amps;
+  capSlider.value = capacity;
+  sync3DApparatusVisuals();
+  drawChart();
+}
+
+function setRunning(nextRunning) {
+  running = nextRunning;
+  sync3DApparatusVisuals();
+}
+
+function advance(minutes) {
+  const dt = minutes * 60;
+  soc = Math.max(0, Math.min(100, soc - (amps * dt) / (capacity * 3600) * 100));
+  elapsed += minutes;
+  temp = Math.max(22, Math.min(55, temp + Math.abs(amps) * 0.012 * minutes - (temp - 25) * 0.002 * minutes));
+  history.push(soc);
+  if (history.length > 100) history.shift();
+  updateTelemetry();
+  if (soc <= 0 || soc >= 100) {
+    setRunning(false);
+    accumulator = 0;
+    statusEl.textContent = soc <= 0 ? 'LIMIT REACHED · Pack at 0% SoC' : 'LIMIT REACHED · Pack at 100% SoC';
+  }
+}
+
+function toggleRunFromBench() {
+  if (running) {
+    setRunning(false);
+    statusEl.textContent = 'PAUSED · 3D Run/Pause switch set to OFF';
+    return;
+  }
+  if (soc <= 0 || soc >= 100) {
+    statusEl.textContent = 'LIMIT REACHED · Reset or adjust SoC to continue';
+    return;
+  }
+  setRunning(true);
+  lastFrame = performance.now();
+  statusEl.textContent = 'RUNNING · 3D Run/Pause switch set to ON';
+}
+
+function stepOneMinuteFromBench() {
+  stepPressTimer = 0.16;
+  setRunning(false);
+  accumulator = 0;
+  advance(1);
+  if (soc > 0 && soc < 100) {
+    statusEl.textContent = 'STEP COMPLETE · 3D +1 Min button pressed';
+  }
+}
+
+function togglePolarityFromBench(forceCharge = null) {
+  if (forceCharge === true) {
+    amps = amps < 0 ? amps : -(Math.abs(amps) || 2);
+  } else if (forceCharge === false) {
+    amps = amps > 0 ? amps : (Math.abs(amps) || 2);
+  } else {
+    amps = -amps;
+  }
+  updateTelemetry();
+  statusEl.textContent = amps < 0
+    ? 'CHARGE MODE · Current set to ' + amps.toFixed(1) + ' A'
+    : 'DISCHARGE MODE · Current set to ' + amps.toFixed(1) + ' A';
+}
+
+function resetFromBench() {
+  resetPressTimer = 0.16;
+  setRunning(false);
+  accumulator = 0;
+  soc = DEFAULT_STATE.soc;
+  amps = DEFAULT_STATE.amps;
+  capacity = DEFAULT_STATE.capacity;
+  elapsed = DEFAULT_STATE.elapsed;
+  temp = DEFAULT_STATE.temp;
+  speedSlider.value = DEFAULT_STATE.speed;
+  history = [soc];
+  statusEl.textContent = 'RESET · 3D Reset button restored defaults';
+  updateTelemetry();
+}
+
+socSlider.addEventListener('input', e => {
+  soc = Number(e.target.value);
+  history = [soc];
+  updateTelemetry();
+});
+
+ampsSlider.addEventListener('input', e => {
+  amps = Number(e.target.value);
+  updateTelemetry();
+});
+
+capSlider.addEventListener('input', e => {
+  capacity = Number(e.target.value);
+  updateTelemetry();
+});
+
+speedSlider.addEventListener('input', () => {
+  updateTelemetry();
+});
+
+let renderer = null;
+let scene = null;
+let camera = null;
+let dragging = false;
+let dragMoved = false;
+let px = 0;
+let py = 0;
+let theta = Math.PI / 4;
+let phi = 1.02;
+let radius = 9.8;
+const keys = {};
+
+function drawFallback() {
+  const c = simEl('batteryScene');
+  if (!c) return;
+  const cw = c.clientWidth || 500;
+  const ch = c.clientHeight || 430;
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  c.width = cw * dpr;
+  c.height = ch * dpr;
+  const ctx = c.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.fillStyle = '#0b1c2e';
+  ctx.fillRect(0, 0, cw, ch);
+  for (let r = 0; r < 3; r++) {
+    for (let col = 0; col < 4; col++) {
+      const x = cw / 2 - 115 + col * 58 + (r - 1) * 10;
+      const y = ch / 2 - 55 + r * 42;
+      ctx.fillStyle = soc < 20 ? '#d97724' : '#13b8c9';
+      ctx.fillRect(x, y, 43, 28);
+      ctx.fillStyle = '#c8e0e7';
+      ctx.fillRect(x + 5, y + 5, 33, 18);
+      ctx.fillStyle = '#e4f4fb';
+      ctx.fillRect(x + 38, y + 10, 5, 8);
+    }
+  }
+  ctx.fillStyle = '#b9f6ff';
+  ctx.font = 'bold 13px Arial';
+  ctx.fillText('4S3P | LI-ION PACK (2D fallback)', cw / 2 - 105, ch - 20);
+}
+
+function resizeScene() {
+  const c = simEl('batteryScene');
+  if (!c) return;
+  if (!renderer || !camera) {
+    drawFallback();
+    return;
+  }
+  const w = Math.max(1, c.clientWidth);
+  const h = Math.max(1, c.clientHeight);
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+}
+
+window.resizeScene = resizeScene;
+
+function createLabelSprite(text, color = '#b9f6ff') {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 128;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = 'rgba(5,18,32,.84)';
+  ctx.strokeStyle = 'rgba(67,217,245,.85)';
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.roundRect(4, 4, 504, 120, 18);
+  ctx.fill();
+  ctx.stroke();
+  ctx.font = 'bold 34px Arial';
+  ctx.fillStyle = color;
+  ctx.fillText(text, 24, 78);
+  const tex = new THREE.CanvasTexture(canvas);
+  const mat = new THREE.SpriteMaterial({ map: tex, transparent: true });
+  const sprite = new THREE.Sprite(mat);
+  sprite.scale.set(2.5, 0.62, 1);
+  return sprite;
+}
+
+function formatTooltip(obj) {
+  const kind = obj.userData.kind;
+  if (kind === 'runSwitch') {
+    return {
+      title: '3D Switch: Run / Pause (' + (running ? 'ON' : 'OFF') + ')',
+      detail: 'Click to ' + (running ? 'pause' : 'start') + ' continuous Coulomb counting.'
+    };
+  }
+  if (kind === 'stepSwitch') {
+    return {
+      title: '3D Pushbutton: +1 Minute Step',
+      detail: 'Click to advance simulation time by 1 simulated minute.'
+    };
+  }
+  if (kind === 'modeSwitch') {
+    return {
+      title: '3D Switch: Polarity (' + (amps < 0 ? 'Charge' : 'Discharge') + ')',
+      detail: 'Click to invert current sign (' + (-amps).toFixed(1) + ' A).'
+    };
+  }
+  if (kind === 'resetSwitch') {
+    return {
+      title: '3D Pushbutton: Reset Apparatus',
+      detail: 'Click to restore default SoC (82%), current (2.0 A), and capacity (8.64 Ah).'
+    };
+  }
+  if (kind === 'posTerminal') {
+    return {
+      title: 'Positive Bus Terminal (+)',
+      detail: 'Click to set charging current mode (negative amperes).'
+    };
+  }
+  if (kind === 'negTerminal') {
+    return {
+      title: 'Negative Bus Terminal (−)',
+      detail: 'Click to set discharging current mode (positive amperes).'
+    };
+  }
+  if (kind === 'cell') {
+    const idx = obj.userData.cellIndex;
+    const row = Math.floor(idx / 4) + 1;
+    const col = (idx % 4) + 1;
+    return {
+      title: 'Cell #${idx + 1} · Row P' + row + ' / Series S' + col,
+      detail: 'Pack SoC: ' + soc.toFixed(1) + '% · Click to step +1 min.'
+    };
+  }
+  return null;
+}
+
+function setHoveredObject(nextObj, clientX, clientY, canvasRect) {
+  if (hoveredObject !== nextObj) {
+    if (hoveredObject && hoveredObject.userData.onHover) {
+      hoveredObject.userData.onHover(false);
+    }
+    hoveredObject = nextObj;
+    if (hoveredObject && hoveredObject.userData.onHover) {
+      hoveredObject.userData.onHover(true);
+    }
+    sync3DApparatusVisuals();
+  }
+
+  const c = simEl('batteryScene');
+  if (!hoveredObject || !hoverTip || !c) {
+    if (hoverTip) hoverTip.classList.remove('visible');
+    if (c) c.style.cursor = dragging ? 'grabbing' : 'grab';
+    return;
+  }
+
+  const info = formatTooltip(hoveredObject);
+  if (!info) return;
+  hoverTip.innerHTML = '<strong>' + info.title + '</strong>' + info.detail;
+  hoverTip.classList.add('visible');
+  c.style.cursor = 'pointer';
+
+  if (typeof clientX === 'number' && canvasRect) {
+    const x = Math.max(10, Math.min(canvasRect.width - 240, clientX - canvasRect.left + 14));
+    const y = Math.max(10, Math.min(canvasRect.height - 70, clientY - canvasRect.top + 14));
+    hoverTip.style.left = x + 'px';
+    hoverTip.style.top = y + 'px';
+  }
+}
+
+let THREE = null;
+
+async function initScene() {
+  const c = simEl('batteryScene');
+  if (!c) return;
+  try {
+    THREE = await import('https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js');
+    scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x07111f);
+    scene.fog = new THREE.Fog(0x07111f, 14, 32);
+
+    const w = Math.max(1, c.clientWidth || 560);
+    const h = Math.max(1, c.clientHeight || 430);
+    camera = new THREE.PerspectiveCamera(52, w / h, 0.1, 100);
+    camera.position.set(7, 5.2, 8);
+
+    renderer = new THREE.WebGLRenderer({ canvas: c, antialias: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(w, h, false);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.25;
+
+    scene.add(new THREE.HemisphereLight(0x9bdcff, 0x142033, 2));
+    const keyLight = new THREE.DirectionalLight(0x8deaff, 3);
+    keyLight.position.set(4, 8, 5);
+    keyLight.castShadow = true;
+    scene.add(keyLight);
+    const rimLight = new THREE.PointLight(0x19d9c5, 25, 12);
+    rimLight.position.set(-4, 3, -3);
+    scene.add(rimLight);
+
+    const makeMat = (color, metalness = 0, roughness = 0.45, emissive = 0x000000) =>
+      new THREE.MeshStandardMaterial({ color, metalness, roughness, emissive });
+
+    const makeBox = (bw, bh, bd, m, x, y, z) => {
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bd), m);
+      mesh.position.set(x, y, z);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      scene.add(mesh);
+      return mesh;
+    };
+
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), makeMat(0x0b1b2b, 0.3, 0.8));
+    floor.rotation.x = -Math.PI / 2;
+    floor.position.y = -0.06;
+    floor.receiveShadow = true;
+    scene.add(floor);
+
+    const grid = new THREE.GridHelper(30, 60, 0x1b6880, 0x17334b);
+    grid.position.y = -0.045;
+    scene.add(grid);
+
+    makeBox(5.6, 0.25, 4.7, makeMat(0x14283b, 0.75, 0.3), 0, 0.15, 0.2);
+    makeBox(5.35, 0.06, 4.45, makeMat(0x1b4255, 0.5, 0.28, 0x06232b), 0, 0.31, 0.2);
+    makeBox(3.55, 0.18, 1.9, makeMat(0x26394a, 0.75, 0.25), 0, 0.48, -0.15);
+
+    cells = [];
+    interactiveMeshes = [];
+
+    for (let r = 0; r < 3; r++) {
+      for (let col = 0; col < 4; col++) {
+        const cellIndex = r * 4 + col;
+        const g = new THREE.Group();
+        g.position.set(-1.25 + col * 0.83, 0.62, -0.77 + r * 0.62);
+        scene.add(g);
+
+        const body = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.235, 0.235, 0.9, 32),
+          makeMat(0x183f53, 0.72, 0.24, 0x05212a)
+        );
+        body.rotation.z = Math.PI / 2;
+        body.castShadow = true;
+        g.add(body);
+
+        const wrapMat = new THREE.MeshStandardMaterial({
+          color: 0x13b8c9,
+          metalness: 0.55,
+          roughness: 0.24,
+          transparent: true,
+          opacity: 0.72,
+          emissive: 0x064c59
+        });
+        const wrap = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.238, 0.238, 0.66, 32, 1, true),
+          wrapMat
+        );
+        wrap.rotation.z = Math.PI / 2;
+        g.add(wrap);
+
+        const cap = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.18, 0.18, 0.035, 32),
+          makeMat(0xb6d8e5, 0.8, 0.2)
+        );
+        cap.rotation.z = Math.PI / 2;
+        cap.position.x = 0.46;
+        g.add(cap);
+
+        const terminal = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.065, 0.065, 0.07, 20),
+          makeMat(0xe4f4fb, 0.8, 0.18)
+        );
+        terminal.rotation.z = Math.PI / 2;
+        terminal.position.x = 0.51;
+        g.add(terminal);
+
+        const hitMesh = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.26, 0.26, 1.02, 16),
+          new THREE.MeshBasicMaterial({ visible: false })
+        );
+        hitMesh.rotation.z = Math.PI / 2;
+        hitMesh.userData = {
+          kind: 'cell',
+          cellIndex,
+          onClick: () => {
+            stepOneMinuteFromBench();
+          },
+          onHover: isHover => {
+            g.scale.setScalar(isHover ? 1.04 : 1);
+          }
+        };
+        g.add(hitMesh);
+        interactiveMeshes.push(hitMesh);
+
+        cells.push({ g, wrap });
+      }
+    }
+
+    for (const z of [-0.95, 0.95]) {
+      makeBox(3.6, 0.07, 0.09, makeMat(0x9ab6c6, 0.85, 0.2), 0, 1.14, z * 0.65 - 0.15);
+    }
+
+    // Clickable Positive (+) and Negative (-) Bus Terminals
+    const posTermMat = makeMat(0xef4444, 0.75, 0.25, 0x450a0a);
+    const posTerm = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.22, 24), posTermMat);
+    posTerm.position.set(1.88, 1.24, -0.77);
+    posTerm.castShadow = true;
+    posTerm.userData = {
+      kind: 'posTerminal',
+      onClick: () => togglePolarityFromBench(true),
+      onHover: isHover => {
+        posTerm.scale.setScalar(isHover ? 1.15 : 1);
+        posTermMat.emissive.setHex(isHover ? 0x991b1b : 0x450a0a);
+      }
+    };
+    scene.add(posTerm);
+    interactiveMeshes.push(posTerm);
+
+    const negTermMat = makeMat(0x38bdf8, 0.75, 0.25, 0x082f49);
+    const negTerm = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.22, 24), negTermMat);
+    negTerm.position.set(1.88, 1.24, 0.47);
+    negTerm.castShadow = true;
+    negTerm.userData = {
+      kind: 'negTerminal',
+      onClick: () => togglePolarityFromBench(false),
+      onHover: isHover => {
+        negTerm.scale.setScalar(isHover ? 1.15 : 1);
+        negTermMat.emissive.setHex(isHover ? 0x0369a1 : 0x082f49);
+      }
+    };
+    scene.add(negTerm);
+    interactiveMeshes.push(negTerm);
+
+    // Front Bench Control Console with 4 physical 3D switches/buttons
+    makeBox(4.4, 0.22, 0.82, makeMat(0x1a3348, 0.7, 0.32), 0, 0.43, 1.65);
+
+    // 1. Run / Pause Toggle Switch (-1.45)
+    const runBase = makeBox(0.72, 0.08, 0.48, makeMat(0x0f2233, 0.6, 0.4), -1.45, 0.56, 1.65);
+    runLedMat = makeMat(0x64748b, 0.2, 0.3, 0x000000);
+    const runLed = new THREE.Mesh(new THREE.SphereGeometry(0.055, 16, 16), runLedMat);
+    runLed.position.set(-1.45, 0.64, 1.48);
+    scene.add(runLed);
+
+    const runLeverGroup = new THREE.Group();
+    runLeverGroup.position.set(-1.45, 0.6, 1.72);
+    runLeverMesh = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.04, 0.04, 0.26, 16),
+      makeMat(0xe2e8f0, 0.85, 0.2)
+    );
+    runLeverMesh.position.y = 0.11;
+    const runKnob = new THREE.Mesh(
+      new THREE.SphereGeometry(0.075, 16, 16),
+      makeMat(0x10b981, 0.3, 0.25)
+    );
+    runKnob.position.y = 0.23;
+    runLeverMesh.add(runKnob);
+    runLeverGroup.add(runLeverMesh);
+    scene.add(runLeverGroup);
+
+    runBase.userData = {
+      kind: 'runSwitch',
+      onClick: () => toggleRunFromBench(),
+      onHover: isHover => {
+        runBase.scale.setScalar(isHover ? 1.06 : 1);
+      }
+    };
+    interactiveMeshes.push(runBase);
+
+    // 2. +1 Min Momentary Pushbutton (-0.48)
+    const stepBase = makeBox(0.72, 0.08, 0.48, makeMat(0x0f2233, 0.6, 0.4), -0.48, 0.56, 1.65);
+    const stepCapMat = makeMat(0x0ea5e9, 0.35, 0.25, 0x032638);
+    stepCapMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.13, 0.1, 24), stepCapMat);
+    stepCapMesh.position.set(-0.48, 0.64, 1.65);
+    scene.add(stepCapMesh);
+
+    stepBase.userData = {
+      kind: 'stepSwitch',
+      onClick: () => stepOneMinuteFromBench(),
+      onHover: isHover => {
+        stepBase.scale.setScalar(isHover ? 1.06 : 1);
+        stepCapMat.emissive.setHex(isHover ? 0x0284c7 : 0x032638);
+      }
+    };
+    interactiveMeshes.push(stepBase);
+
+    // 3. Polarity Toggle Switch (+0.48)
+    const modeBase = makeBox(0.72, 0.08, 0.48, makeMat(0x0f2233, 0.6, 0.4), 0.48, 0.56, 1.65);
+    modeLedMat = makeMat(0xf59e0b, 0.2, 0.3, 0xd97706);
+    const modeLed = new THREE.Mesh(new THREE.SphereGeometry(0.055, 16, 16), modeLedMat);
+    modeLed.position.set(0.48, 0.64, 1.48);
+    scene.add(modeLed);
+
+    const modeLeverGroup = new THREE.Group();
+    modeLeverGroup.position.set(0.48, 0.6, 1.72);
+    modeLeverMesh = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.04, 0.04, 0.26, 16),
+      makeMat(0xe2e8f0, 0.85, 0.2)
+    );
+    modeLeverMesh.position.y = 0.11;
+    const modeKnob = new THREE.Mesh(
+      new THREE.SphereGeometry(0.075, 16, 16),
+      makeMat(0xf59e0b, 0.3, 0.25)
+    );
+    modeKnob.position.y = 0.23;
+    modeLeverMesh.add(modeKnob);
+    modeLeverGroup.add(modeLeverMesh);
+    scene.add(modeLeverGroup);
+
+    modeBase.userData = {
+      kind: 'modeSwitch',
+      onClick: () => togglePolarityFromBench(),
+      onHover: isHover => {
+        modeBase.scale.setScalar(isHover ? 1.06 : 1);
+      }
+    };
+    interactiveMeshes.push(modeBase);
+
+    // 4. Reset Momentary Pushbutton (+1.45)
+    const resetBase = makeBox(0.72, 0.08, 0.48, makeMat(0x0f2233, 0.6, 0.4), 1.45, 0.56, 1.65);
+    const resetCapMat = makeMat(0xf97316, 0.35, 0.25, 0x431407);
+    resetCapMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.13, 0.1, 24), resetCapMat);
+    resetCapMesh.position.set(1.45, 0.64, 1.65);
+    scene.add(resetCapMesh);
+
+    resetBase.userData = {
+      kind: 'resetSwitch',
+      onClick: () => resetFromBench(),
+      onHover: isHover => {
+        resetBase.scale.setScalar(isHover ? 1.06 : 1);
+        resetCapMat.emissive.setHex(isHover ? 0xc2410c : 0x431407);
+      }
+    };
+    interactiveMeshes.push(resetBase);
+
+    const label = createLabelSprite('4S3P  |  LI-ION PACK');
+    label.position.set(0, 2.35, 0);
+    scene.add(label);
+
+    for (const x of [-3.4, 3.4]) {
+      makeBox(0.12, 3, 0.12, makeMat(0x29485c, 0.7), x, 1.4, -2.7);
+      makeBox(0.12, 3, 0.12, makeMat(0x29485c, 0.7), x, 1.4, 2.7);
+    }
+    makeBox(7, 0.12, 0.12, makeMat(0x29485c, 0.7), 0, 2.9, -2.7);
+
+    ringMesh = new THREE.Mesh(
+      new THREE.TorusGeometry(1.75, 0.018, 8, 100),
+      new THREE.MeshBasicMaterial({ color: 0x1ccbdc, transparent: true, opacity: 0.65 })
+    );
+    ringMesh.rotation.x = Math.PI / 2;
+    ringMesh.position.y = 0.35;
+    scene.add(ringMesh);
+
+    const raycaster = new THREE.Raycaster();
+    const pointerNdc = new THREE.Vector2();
+
+    function pickObject(clientX, clientY) {
+      const rect = c.getBoundingClientRect();
+      pointerNdc.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+      pointerNdc.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+      raycaster.setFromCamera(pointerNdc, camera);
+      const hits = raycaster.intersectObjects(interactiveMeshes, false);
+      return { hit: hits.length > 0 ? hits[0].object : null, rect };
+    }
+
+    c.addEventListener('pointerdown', e => {
+      dragging = true;
+      dragMoved = false;
+      px = e.clientX;
+      py = e.clientY;
+      if (c.setPointerCapture) c.setPointerCapture(e.pointerId);
+    });
+
+    const stopDrag = e => {
+      const wasClick = dragging && !dragMoved;
+      dragging = false;
+      if (wasClick && e) {
+        const { hit, rect } = pickObject(e.clientX, e.clientY);
+        if (hit && hit.userData.onClick) {
+          hit.userData.onClick();
+          setHoveredObject(hit, e.clientX, e.clientY, rect);
+        }
+      }
+    };
+
+    c.addEventListener('pointerup', stopDrag);
+    c.addEventListener('pointercancel', () => {
+      dragging = false;
+      dragMoved = false;
+    });
+    c.addEventListener('pointerleave', () => {
+      if (!dragging) setHoveredObject(null);
+    });
+    c.addEventListener('pointermove', e => {
+      if (dragging) {
+        const dx = e.clientX - px;
+        const dy = e.clientY - py;
+        if (Math.hypot(dx, dy) > 4) dragMoved = true;
+        theta -= dx * 0.006;
+        phi = Math.max(0.25, Math.min(1.48, phi + dy * 0.005));
+        px = e.clientX;
+        py = e.clientY;
+        return;
+      }
+      const { hit, rect } = pickObject(e.clientX, e.clientY);
+      setHoveredObject(hit, e.clientX, e.clientY, rect);
+    });
+    c.addEventListener('wheel', e => {
+      radius = Math.max(5, Math.min(17, radius + e.deltaY * 0.008));
+    }, { passive: true });
+
+    sync3DApparatusVisuals();
+    resizeScene();
+
+    if (navigator.xr && typeof navigator.xr.isSessionSupported === 'function') {
+      const supported = await navigator.xr.isSessionSupported('immersive-vr').catch(() => false);
+      if (supported) {
+        vrBtn.hidden = false;
+        vrBtn.addEventListener('click', async () => {
+          try {
+            const session = await navigator.xr.requestSession('immersive-vr', {
+              optionalFeatures: ['local-floor', 'bounded-floor']
+            });
+            renderer.xr.enabled = true;
+            await renderer.xr.setSession(session);
+          } catch (err) {
+            statusEl.textContent = 'VR unavailable: ' + err.message;
+          }
+        });
+      }
+    }
+  } catch (_err) {
+    renderer = null;
+    scene = null;
+    camera = null;
+    drawFallback();
+  }
+}
+
+window.addEventListener('keydown', e => {
+  const k = e.key.toLowerCase();
+  if (['w', 'a', 's', 'd'].includes(k)) keys[k] = true;
+});
+window.addEventListener('keyup', e => {
+  keys[e.key.toLowerCase()] = false;
+});
+window.addEventListener('resize', () => {
+  if (document.getElementById('simulation')?.classList.contains('active')) {
+    resizeScene();
+  }
+});
+
+function tick(now) {
+  requestAnimationFrame(tick);
+  const dt = Math.min(0.1, (now - lastFrame) / 1000);
+  lastFrame = now;
+
+  if (running) {
+    accumulator += dt * Number(speedSlider.value);
+    while (accumulator >= 1 && running) {
+      advance(1);
+      accumulator -= 1;
+    }
+  }
+
+  if (stepPressTimer > 0) {
+    stepPressTimer = Math.max(0, stepPressTimer - dt);
+    if (stepCapMesh) stepCapMesh.position.y = stepPressTimer > 0 ? 0.605 : 0.64;
+  }
+  if (resetPressTimer > 0) {
+    resetPressTimer = Math.max(0, resetPressTimer - dt);
+    if (resetCapMesh) resetCapMesh.position.y = resetPressTimer > 0 ? 0.605 : 0.64;
+  }
+
+  if (keys.w) radius = Math.max(5, radius - 0.06);
+  if (keys.s) radius = Math.min(17, radius + 0.06);
+  if (keys.a) theta += 0.012;
+  if (keys.d) theta -= 0.012;
+
+  if (renderer && scene && camera) {
+    const camY = Math.max(1.8, Math.cos(phi) * radius * 0.72);
+    camera.position.set(Math.sin(theta) * radius, camY, Math.cos(theta) * radius);
+    camera.lookAt(0, 0.9, 0);
+    if (ringMesh) {
+      const pulse = 1 + Math.sin(now * 0.0018) * 0.018;
+      ringMesh.scale.set(pulse, pulse, pulse);
+    }
+    renderer.render(scene, camera);
+  }
+}
+
+updateTelemetry();
+initScene();
+requestAnimationFrame(tick);
+</script>
+</body>
+</html>
